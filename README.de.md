@@ -6,7 +6,7 @@
 
 WattFlow zeigt Wetter, Wind- und Solarstrom, Stromverbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse. Wählen Sie eine Stunde aus. Dann sehen Sie, wie viel Strom Deutschland aus Wind und Sonne erzeugte, wie viel Strom das Land insgesamt verbrauchte und welchen Preis Käufer für die Lieferung in dieser Stunde zahlten.
 
-[Funktionsweise](#woher-die-zahlen-kommen) · [Dashboard starten](#dashboard-starten) · [Wochenergebnisse](#was-die-woche-zeigt) · [Technik](#technische-anleitung)
+[Funktionsweise](#woher-die-zahlen-kommen) · [Dashboard starten](#dashboard-starten) · [Wochenergebnisse](#was-die-woche-zeigt) · [Projektstruktur](#projektstruktur) · [Technik](#technische-anleitung)
 
 ## Drei Stunden am selben Samstag
 
@@ -199,6 +199,64 @@ docker compose exec airflow airflow dags trigger wattflow_daily --conf '{"start"
 ```
 
 Öffnen Sie `wattflow_daily`, warten Sie auf den Erfolg aller vier Aufgaben und wählen Sie danach den Zeitraum in Grafana aus. Am 27. Oktober stellte Deutschland die Uhren auf Winterzeit um.
+
+</details>
+
+## Projektstruktur
+
+`WattFlow/` ist der Ordner, den Sie beim Klonen des Projekts erhalten. Die Einrückung zeigt, welche Dateien zu welchem Ordner gehören. Die Übersicht zeigt die wichtigsten Dateien und fasst Tests und Beispieldaten nach Ordnern zusammen.
+
+```text
+WattFlow/
+├── README.md                     Englische Anleitung
+├── README.de.md                  Deutsche Anleitung
+├── docker-compose.yml            Startet alle Dienste gemeinsam
+├── Dockerfile                    Erstellt die Python- und Airflow-Umgebungen
+├── docker/
+│   └── init.sql                  Richtet Datenbankrollen und Rechte ein
+├── scripts/
+│   ├── setup_env.py              Erstellt lokale Passwörter in .env
+│   └── check_dashboard.py        Prüft alle sieben Grafana-Anzeigen
+├── wattflow/
+│   ├── bootstrap.py              Lädt beim Start die Beispielwoche
+│   ├── sources.py                Liest Strom- und Wetterdaten
+│   ├── http.py                   Wiederholt unterbrochene Abrufe
+│   ├── ingest.py                 Speichert die Werte in PostgreSQL
+│   └── orchestration.py          Bestimmt den Zeitraum und führt die Schritte aus
+├── sql/
+│   ├── raw.sql                   Definiert die Tabellen für Rohdaten
+│   └── reference_week.sql        Berechnet die Zahlen dieser Anleitung
+├── dbt/
+│   ├── dbt_project.yml           Konfiguriert die Datenmodelle
+│   ├── profiles.yml              Liest die Datenbankeinstellungen aus der Umgebung
+│   ├── models/
+│   │   ├── staging/              Vereinheitlicht Feldnamen und Zeitangaben
+│   │   └── marts/                Erstellt Tabellen für Stundenvergleiche
+│   ├── tests/                    Prüft die Daten in PostgreSQL
+│   └── analyses/                 Berechnet Korrelationen über geladene Stunden
+├── dags/
+│   └── wattflow_daily.py         Plant Aufgaben und legt ihre Reihenfolge fest
+├── grafana/
+│   ├── dashboards/wattflow.json  Definiert Diagramme und Abfragen
+│   └── provisioning/             Verbindet Grafana mit PostgreSQL und lädt das Dashboard
+├── tests/                        Prüft Python-Code und ausgewählte Datenbankergebnisse
+├── docs/phase-1/
+│   └── samples/                  Echte Beispiele aus beiden Datenquellen
+├── .github/workflows/ci.yml      Prüft Änderungen und veröffentlicht Versionen
+└── .releaserc.json               Legt die Regeln für Versionsnummern fest
+```
+
+**Eine Zahl durch das Projekt verfolgen.** Öffnen Sie diese Dateien der Reihe nach, um nachzuvollziehen, wie die Solarstrommenge ins Dashboard gelangt.
+
+1. Die [Solarstromdaten](docs/phase-1/samples/smard-4068.json) zeigen die ursprünglichen Viertelstundenwerte. Der [Quellenleitfaden](docs/phase-1/README.de.md) erklärt die Zahlen jedes Wertepaars.
+2. Das [Strommodell](dbt/models/marts/fct_electricity_hourly.sql) addiert vier Werte zum Stundenwert `solar_mwh`.
+3. Die [gemeinsame Tabelle](dbt/models/marts/energy_weather_hourly.sql) stellt die Summe neben Wetter und Preis derselben Stunde.
+4. Suchen Sie in der [Dashboard-Datei](grafana/dashboards/wattflow.json) nach `solar_mwh`. Die Division durch 1.000 rechnet die Stundensumme für das Diagramm von MWh in GWh um.
+
+<details>
+<summary>Welche requirements-Datei brauche ich?</summary>
+
+Docker installiert die Pakete beim Erstellen der Images. Bei manueller Installation enthält [requirements.txt](requirements.txt) die Pakete für den Datenabruf, [requirements-dbt.txt](requirements-dbt.txt) die Pakete für die Modelle und [requirements-dev.txt](requirements-dev.txt) zusätzliche Testwerkzeuge. [requirements-airflow.txt](requirements-airflow.txt) gehört in die separate Umgebung für die Zeitplanung.
 
 </details>
 

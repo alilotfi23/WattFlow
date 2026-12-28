@@ -6,7 +6,7 @@
 
 WattFlow puts Germany’s weather, wind and solar power, electricity use and wholesale prices on the same clock. Pick any hour on the dashboard and you can see how much electricity the country produced from wind and sunshine, how much it used and what buyers paid for delivery that hour.
 
-[How it works](#where-the-numbers-come-from) · [Start the dashboard](#start-the-dashboard) · [Weekly findings](#what-the-week-shows) · [Technical guide](#technical-guide)
+[How it works](#where-the-numbers-come-from) · [Start the dashboard](#start-the-dashboard) · [Weekly findings](#what-the-week-shows) · [Project structure](#project-structure) · [Technical guide](#technical-guide)
 
 ## Three hours on the same Saturday
 
@@ -199,6 +199,64 @@ docker compose exec airflow airflow dags trigger wattflow_daily --conf '{"start"
 ```
 
 Open `wattflow_daily`, wait for all four tasks to succeed, then select those dates in Grafana. This is a useful week to inspect because Germany switched back to winter time on 27 October.
+
+</details>
+
+## Project structure
+
+`WattFlow/` is the folder you get when you clone the project. Indentation shows what belongs inside each folder. This tree highlights the main files and groups related tests and samples by folder.
+
+```text
+WattFlow/
+├── README.md                     English guide
+├── README.de.md                  German guide
+├── docker-compose.yml            Starts the services together
+├── Dockerfile                    Builds the Python and Airflow environments
+├── docker/
+│   └── init.sql                  Creates database users and permissions
+├── scripts/
+│   ├── setup_env.py              Generates local passwords in .env
+│   └── check_dashboard.py        Checks all seven Grafana panels
+├── wattflow/
+│   ├── bootstrap.py              Loads the example week on startup
+│   ├── sources.py                Reads electricity and weather data
+│   ├── http.py                   Retries interrupted downloads
+│   ├── ingest.py                 Saves readings in PostgreSQL
+│   └── orchestration.py          Chooses dates and runs each processing step
+├── sql/
+│   ├── raw.sql                   Defines tables for incoming data
+│   └── reference_week.sql        Reproduces the figures in this guide
+├── dbt/
+│   ├── dbt_project.yml           Configures the data models
+│   ├── profiles.yml              Reads database settings from the environment
+│   ├── models/
+│   │   ├── staging/              Gives incoming fields consistent names and times
+│   │   └── marts/                Builds tables for hourly comparisons
+│   ├── tests/                    Checks the data stored in PostgreSQL
+│   └── analyses/                 Calculates correlations across loaded hours
+├── dags/
+│   └── wattflow_daily.py         Schedules tasks and sets their order
+├── grafana/
+│   ├── dashboards/wattflow.json  Defines the charts and their queries
+│   └── provisioning/             Connects Grafana to PostgreSQL and loads the dashboard
+├── tests/                        Tests Python code and selected database results
+├── docs/phase-1/
+│   └── samples/                  Real examples from both data sources
+├── .github/workflows/ci.yml      Runs automated checks and publishes releases
+└── .releaserc.json               Sets the rules for version numbers
+```
+
+**Follow one number through the project.** To see where the solar energy figure on the dashboard comes from, open these files in order.
+
+1. [Solar readings](docs/phase-1/samples/smard-4068.json) show the original 15-minute values. The [source guide](docs/phase-1/README.md) explains the numbers in each pair.
+2. [Hourly electricity](dbt/models/marts/fct_electricity_hourly.sql) adds four readings to calculate `solar_mwh`.
+3. [The combined table](dbt/models/marts/energy_weather_hourly.sql) places that total beside the weather and price for the same hour.
+4. In the [dashboard file](grafana/dashboards/wattflow.json), search for `solar_mwh`. Dividing by 1,000 converts the hourly total from MWh to GWh for the chart.
+
+<details>
+<summary>Which requirements file do I need?</summary>
+
+Docker installs these packages during the build. For a manual installation, [requirements.txt](requirements.txt) covers data collection, [requirements-dbt.txt](requirements-dbt.txt) covers the models, [requirements-dev.txt](requirements-dev.txt) adds testing tools, and [requirements-airflow.txt](requirements-airflow.txt) belongs in the separate scheduler environment.
 
 </details>
 
