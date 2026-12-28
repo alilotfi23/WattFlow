@@ -6,6 +6,25 @@
 
 Stellen Sie sich einen sonnigen Samstag vor. In ganz Deutschland liefern Solaranlagen Strom, während viele Fabriken weniger Strom verbrauchen als an einem Werktag. Was passiert dann mit dem Strompreis? WattFlow ordnet Wetter, Stromerzeugung, Verbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse an. So lässt sich diese Frage Stunde für Stunde untersuchen.
 
+## Schnellstart mit Docker Compose
+
+Installieren Sie Git, Python ab 3.11 und Docker mit dem Compose-Plugin ab Version 2. Verwenden Sie Linux-Container. Beim ersten Start werden Images und eine Woche echter öffentlicher Daten geladen. Halten Sie die lokalen Ports 3000 und 8080 frei.
+
+```sh
+git clone https://github.com/alilotfi23/WattFlow.git
+cd WattFlow
+python scripts/setup_env.py
+docker compose up --build --wait --wait-timeout 600
+```
+
+Das [Einrichtungsskript](scripts/setup_env.py) erzeugt zufällige Passwörter in der lokalen Datei `.env` und behält eine vorhandene Datei bei. Bewahren Sie die Datei mit den Datenvolumes auf. Eine Änderung in der Datei allein aktualisiert kein Passwort in einer bereits initialisierten Datenbank.
+
+1. Öffnen Sie [WattFlow in Grafana](http://127.0.0.1:3000/d/wattflow). Melden Sie sich als `admin` mit `GRAFANA_PASSWORD` aus `.env` an. Das Dashboard zeigt zunächst den 10. bis 16. Juni 2024 in UTC. Drei Kennzahlen zeigen Energie, Durchschnittspreis und Stunden mit negativen Preisen. Vier Diagramme vergleichen Erzeugung und Preise, Einstrahlung und Solarstrom, Wind und Windstrom an Land sowie Temperatur und Verbrauch. Wählen Sie über den Zeitraum eine andere geladene Woche aus.
+2. Öffnen Sie [Airflow](http://127.0.0.1:8080) und prüfen Sie `wattflow_daily`. Lesen Sie die lokalen Zugangsdaten vertraulich mit `docker compose exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated` aus. Die Zeitplanung läuft unabhängig vom ersten Import. Der Container `bootstrap` endet nach erfolgreichem Import und Prüfung mit Code 0.
+3. Prüfen Sie alle sieben Panels mit `python scripts/check_dashboard.py`. Bei Startproblemen helfen `docker compose ps -a` und `docker compose logs bootstrap`. Wiederholen Sie nach der Korrektur den Startbefehl. Mit `docker compose down` beenden Sie die Dienste und behalten die benannten Volumes.
+
+[Compose](docker-compose.yml) betreibt PostgreSQL im internen Netzwerk. Grafana liest das Analyseschema mit einer eigenen Rolle. Airflow läuft lokal im Standalone-Modus mit einem eigenen Volume für Metadaten. Der [CI-Workflow](.github/workflows/ci.yml) prüft Python und dbt bei Pull Requests und startet bei Pushes zusätzlich den gesamten Aufbau. Die [Dashboard-Definition](grafana/dashboards/wattflow.json) wird automatisch eingelesen. Die folgenden Einzelanleitungen dienen dem direkten Betrieb einzelner Komponenten.
+
 ## Eine Stunde in Deutschland
 
 Am **15. Juni 2024 zwischen 14 und 15 Uhr deutscher Sommerzeit** (12 bis 13 Uhr UTC) erzeugten Solaranlagen in Deutschland **31.521,25 Megawattstunden** Strom. Für dieselbe Lieferstunde lag der Day-Ahead-Preis in der Gebotszone Deutschland–Luxemburg bei **−80,01 Euro je Megawattstunde**.
