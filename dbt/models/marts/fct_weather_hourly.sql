@@ -6,6 +6,7 @@ select
     w.wind_speed_kmh,
     closing.preceding_hour_radiation_w_m2 as radiation_w_m2
 from {{ ref('dim_hour') }} as h
+-- Build all expected pairs so missing cities remain visible to the not-null tests.
 cross join {{ ref('dim_location') }} as l
 left join {{ ref('stg_weather') }} as w
     on w.location_id = l.location_id and w.observed_at = h.hour_utc

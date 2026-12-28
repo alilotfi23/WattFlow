@@ -1,3 +1,4 @@
+-- Only SMARD defines delivery hours. The weather feed includes one extra closing midnight.
 with hours as (
     select distinct hour_utc
     from {{ ref('stg_smard') }}

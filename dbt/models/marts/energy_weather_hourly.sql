@@ -1,3 +1,4 @@
+-- Collapse the city grain before joining national totals to avoid triple counting.
 with weather as (
     select
         hour_utc,

@@ -162,6 +162,27 @@ dbt build --project-dir dbt --profiles-dir dbt
 python -m pytest tests/test_models.py -q
 ```
 
+## Check data quality
+
+Use `dbt build` for a checked run. A failing test returns a nonzero exit code. Treat the run as successful only after the command finishes successfully. dbt can commit individual tables before a later check fails. Correct or reload the affected input and repeat the build before using the results.
+
+- [Source checks](dbt/models/staging/sources.yml) catch missing readings, unknown cities, series and units of time. Negative electricity prices and temperatures are valid. Negative wind speed and radiation fail the checks.
+- [Table checks](dbt/models/marts/models.yml) verify unique keys and the links between measurements, hours and cities. [Custom SQL checks](dbt/tests/) verify complete delivery days, three cities per hour, Berlin clock changes and agreement between national totals and source readings.
+- [Offline Python tests](tests/test_quality.py) inject missing, repeated and invalid observations. A Berlin day can have 92 or 100 quarter-hours. Every full UTC day still has 96.
+
+By default, coverage is checked for each UTC day represented in the source files. For a continuous backfill, pass both dates to detect even a completely absent day. The end date is exclusive. The following example expects 15 June only.
+
+```sh
+python -m pytest -q tests/test_quality.py
+dbt build --project-dir dbt --profiles-dir dbt --vars "{quality_start: '2024-06-15', quality_end: '2024-06-16'}"
+```
+
+**Try a failure without changing data.** In a database containing only the June example, extend the expected end to 17 June. The read-only test below should report 24 missing hours on 16 June and exit with code 1. If that day is already loaded, choose another missing date.
+
+```sh
+dbt test --project-dir dbt --profiles-dir dbt --select assert_delivery_coverage --vars "{quality_start: '2024-06-15', quality_end: '2024-06-17'}"
+```
+
 ## Run the example checks
 
 Install Python 3.11 or newer and open a terminal in the folder containing this README. The checks read the bundled samples offline using only the Python standard library.

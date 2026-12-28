@@ -9,6 +9,7 @@ from .http import Client
 
 SMARD = "https://www.smard.de/app/chart_data"
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+# Midnight in Berlin on 1 October 2025 was still on summer time (UTC+2).
 PRICE_CHANGE = datetime(2025, 9, 30, 22, tzinfo=UTC)
 CITIES = {"hamburg": (53.55, 9.99), "berlin": (52.52, 13.41), "munich": (48.14, 11.58)}
 UNITS = {
@@ -21,6 +22,7 @@ HOUR = timedelta(hours=1)
 
 
 def number(value: object, field: str) -> float | int:
+    # JSON booleans behave like integers in Python but are never measurements.
     if type(value) not in (int, float) or not isfinite(value):
         raise ValueError(f"Missing or invalid number: {field}")
     return value
@@ -47,6 +49,7 @@ def smard_series(
     expected = window_start
     stop = int(end.timestamp() * 1000)
     step = 900_000 if resolution == "quarterhour" else 3_600_000
+    # The first delivery may lie inside a file. DST makes fixed week lengths unsafe.
     first = bisect_right(starts, expected) - 1
     if first < 0:
         raise ValueError(f"Missing SMARD coverage: {series}")
@@ -61,6 +64,7 @@ def smard_series(
             integer(timestamp, "timestamp")
             if timestamp < window_start or timestamp >= stop:
                 continue
+            # An exact UTC sequence catches gaps, duplicates and reordered readings.
             if timestamp != expected:
                 raise ValueError(
                     f"SMARD {series}: expected {expected}, received {timestamp}"
@@ -110,6 +114,7 @@ def weather(client: Client, start: datetime, end: datetime) -> Iterator[tuple]:
         raise ValueError("Unexpected Open-Meteo location count")
     hours = (end - start) // HOUR
     for (city, (lat, lon)), record in zip(CITIES.items(), response, strict=True):
+        # Allow ERA5 grid rounding while rejecting responses assigned to the wrong city.
         if (
             abs(number(record["latitude"], "latitude") - lat) > 0.26
             or abs(number(record["longitude"], "longitude") - lon) > 0.26

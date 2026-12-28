@@ -5,6 +5,7 @@ profile: wattflow
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 
+# Keep inspection views close to raw data and rebuild reporting tables on each run.
 models:
   wattflow:
     staging:

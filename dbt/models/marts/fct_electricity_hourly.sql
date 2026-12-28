@@ -24,6 +24,7 @@ by_series as (
                             and mod(extract(epoch from interval_start), 900) = 0
                     end
                 ) then null
+            -- Rates use equal time weights. Energy readings are additive.
             when series_id = 4169 then avg(reading)
             else sum(reading)
         end as hourly_value

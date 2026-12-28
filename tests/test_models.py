@@ -33,6 +33,7 @@ def test_reference_hour(db):
 
 
 def test_local_clock_change(db):
+    # Both occurrences of 02:00 exist, in offset order +02 then +01.
     result = db.execute("""
         select count(*), count(distinct hour_utc), count(distinct berlin_time),
                array_agg(utc_offset_hours order by hour_utc)
@@ -44,6 +45,7 @@ def test_local_clock_change(db):
 
 
 def test_quarter_hour_price(db):
+    # The first four rates after the change have equal duration, so each has weight 1/4.
     result = db.execute("""
         select day_ahead_eur_per_mwh
         from energy_weather_hourly

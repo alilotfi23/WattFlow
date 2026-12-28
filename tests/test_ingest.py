@@ -35,6 +35,7 @@ def test_solar_week_filtered_to_day():
 def test_invalid_smard(change):
     payload = sample("smard-4068")
     rows = payload["series"]
+    # Index 500 lies inside the requested UTC day of this weekly fixture.
     if change == "duplicate":
         rows.insert(500, rows[500])
     elif change == "gap":
@@ -118,6 +119,7 @@ def test_postgres_replay_correction_and_rollback(monkeypatch):
         if conn.execute("SELECT to_regnamespace('raw')").fetchone()[0] is not None:
             pytest.fail("Use a test database without a raw schema")
 
+        # Nested transactions use savepoints so a failed load can be inspected before rollback.
         @contextmanager
         def isolated_connection(*args, **kwargs):
             with conn.transaction():

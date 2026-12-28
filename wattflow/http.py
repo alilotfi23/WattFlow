@@ -14,6 +14,7 @@ RETRYABLE = {408, 429, 500, 502, 503, 504}
 
 
 def retry_delay(header: str | None, attempt: int) -> float:
+    # Retry-After can be a duration or an HTTP date. Keep the longer backoff.
     delay = 2**attempt
     if not header:
         return delay
@@ -34,6 +35,7 @@ class Client:
     def get(self, url: str, **params: str) -> Any:
         host = urlsplit(url).netloc
         for attempt in range(4):
+            # A slow or rate-limited provider must not consume the other host's budget.
             if host in self.last_request:
                 time.sleep(max(0, self.last_request[host] + 1 - time.monotonic()))
             self.last_request[host] = time.monotonic()

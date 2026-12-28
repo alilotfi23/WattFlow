@@ -6,6 +6,7 @@ wattflow:
       host: "{{ env_var('PGHOST') }}"
       port: "{{ env_var('PGPORT', '5432') | int }}"
       user: "{{ env_var('PGUSER') }}"
+      # The secret prefix instructs dbt to scrub this value from logs.
       password: "{{ env_var('DBT_ENV_SECRET_PGPASSWORD') }}"
       dbname: "{{ env_var('PGDATABASE') }}"
       schema: analytics

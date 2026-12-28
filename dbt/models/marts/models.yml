@@ -1,21 +1,99 @@
 version: 2
 
 models:
+  # The UTC instant is unique even when the Berlin wall clock repeats.
   - name: dim_hour
     description: Distinct SMARD delivery hours. Berlin wall time may repeat in October.
     columns:
       - name: hour_utc
         description: Absolute start instant (timestamptz), the join key across facts.
+        data_tests: [not_null, unique]
+      - name: berlin_time
+        data_tests: [not_null]
+      - name: berlin_date
+        data_tests: [not_null]
+      - name: utc_offset_hours
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false
   - name: dim_location
     description: The three requested weather locations and their WGS84 coordinates.
+    columns:
+      - name: location_id
+        data_tests:
+          - not_null
+          - unique
+          - accepted_values:
+              arguments:
+                values: ['hamburg', 'berlin', 'munich']
   - name: fct_electricity_hourly
     description: One row per delivery hour. German energy totals and DE-LU time-average prices.
+    columns:
+      - name: hour_utc
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_hour')
+                field: hour_utc
+      - name: solar_mwh
+        data_tests: [not_null]
+      - name: wind_onshore_mwh
+        data_tests: [not_null]
+      - name: wind_offshore_mwh
+        data_tests: [not_null]
+      - name: grid_load_mwh
+        data_tests: [not_null]
+      - name: day_ahead_eur_per_mwh
+        data_tests: [not_null]
   - name: fct_weather_hourly
     description: One row per location and delivery hour, with radiation aligned to interval start.
+    # Uniqueness here is per city and hour. The singular grain test checks both together.
+    columns:
+      - name: hour_utc
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hour')
+                field: hour_utc
+      - name: location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_id
+      - name: temperature_c
+        data_tests: [not_null]
+      - name: wind_speed_kmh
+        data_tests: [not_null]
+      - name: radiation_w_m2
+        data_tests: [not_null]
   - name: energy_weather_hourly
     description: National hourly data with equally weighted three-city weather means.
     columns:
+      - name: hour_utc
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_hour')
+                field: hour_utc
+      - name: mean_temperature_c
+        data_tests: [not_null]
+      - name: mean_wind_speed_kmh
+        data_tests: [not_null]
+      - name: mean_radiation_w_m2
+        data_tests: [not_null]
       - name: wind_and_solar_mwh
         description: Solar plus onshore and offshore wind, excluding other renewables.
+        data_tests: [not_null]
       - name: day_ahead_eur_per_mwh
         description: Day-ahead price in EUR per MWh. Negative values are valid.
+        data_tests: [not_null]

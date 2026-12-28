@@ -1,3 +1,4 @@
+-- Radiation is labelled by the end of its hour. Preserve that distinction until the join.
 select
     location_id,
     observed_at,

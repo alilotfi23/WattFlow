@@ -162,6 +162,27 @@ dbt build --project-dir dbt --profiles-dir dbt
 python -m pytest tests/test_models.py -q
 ```
 
+## Datenqualität prüfen
+
+Verwenden Sie `dbt build` für einen geprüften Lauf. Ein fehlgeschlagener Test liefert einen Fehlercode. Verwenden Sie die Ergebnisse erst nach erfolgreichem Abschluss des gesamten Befehls. dbt kann einzelne Tabellen bereits speichern, bevor eine spätere Prüfung fehlschlägt. Korrigieren oder laden Sie die betroffenen Daten erneut und wiederholen Sie den Lauf.
+
+- [Quellprüfungen](dbt/models/staging/sources.yml) erkennen fehlende Werte, unbekannte Städte, Datenreihen und Zeitauflösungen. Negative Strompreise und Temperaturen sind zulässig. Negative Windgeschwindigkeiten und Einstrahlungswerte führen zu einem Fehler.
+- [Tabellenprüfungen](dbt/models/marts/models.yml) kontrollieren eindeutige Schlüssel und die Zuordnung von Messwerten zu Stunden und Städten. [Eigene SQL-Prüfungen](dbt/tests/) kontrollieren vollständige Liefertage, drei Städte je Stunde, die Berliner Zeitumstellung und die Übereinstimmung der nationalen Summen mit den Quelldaten.
+- [Offline-Tests in Python](tests/test_quality.py) simulieren fehlende, doppelte und ungültige Werte. Ein Berliner Kalendertag kann 92 oder 100 Viertelstunden umfassen. Ein vollständiger UTC-Tag hat immer 96.
+
+Standardmäßig wird jeder in den Quellen vorhandene UTC-Tag geprüft. Geben Sie für einen zusammenhängenden Zeitraum beide Grenzen an, damit auch vollständig fehlende Tage auffallen. Das Enddatum zählt nicht mit. Das Beispiel erwartet ausschließlich den 15. Juni.
+
+```sh
+python -m pytest -q tests/test_quality.py
+dbt build --project-dir dbt --profiles-dir dbt --vars "{quality_start: '2024-06-15', quality_end: '2024-06-16'}"
+```
+
+**Einen Fehler ohne Datenänderung ausprobieren.** Erweitern Sie in einer Datenbank mit ausschließlich dem Juni-Beispiel das erwartete Ende auf den 17. Juni. Die folgende reine Leseprüfung sollte 24 fehlende Stunden am 16. Juni melden und mit Code 1 enden. Falls dieser Tag bereits geladen wurde, wählen Sie ein anderes fehlendes Datum.
+
+```sh
+dbt test --project-dir dbt --profiles-dir dbt --select assert_delivery_coverage --vars "{quality_start: '2024-06-15', quality_end: '2024-06-17'}"
+```
+
 ## Das Beispiel überprüfen
 
 Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.

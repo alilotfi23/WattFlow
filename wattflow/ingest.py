@@ -16,6 +16,7 @@ from .sources import electricity, weather
 log = logging.getLogger(__name__)
 SCHEMA = Path(__file__).resolve().parents[1] / "sql" / "raw.sql"
 
+# Avoid overwriting a corrected file with an older copy from a concurrent backfill.
 SMARD_UPSERT = """
 INSERT INTO raw.smard AS s
     (series_id, region, resolution, interval_start, value, file_start_ms,
@@ -31,6 +32,7 @@ WHERE excluded.source_created_ms >= s.source_created_ms
                         excluded.source_created_ms)
 """
 
+# Server processing time varies even when every observation is identical.
 WEATHER_UPSERT = """
 INSERT INTO raw.weather AS w
     (location_id, model, observed_at, temperature_2m, wind_speed_10m, shortwave_radiation, metadata)
@@ -59,6 +61,7 @@ def ingest(dsn: str, start: date, end: date, client: Client) -> tuple[int, int]:
         next_month = (current.replace(day=28) + timedelta(days=4)).replace(day=1)
         boundary = min(stop, next_month)
         for *fields, metadata in weather(client, current, boundary):
+            # Each adjacent request also returns midnight. Keep just the final overlap.
             if fields[2] == boundary and boundary < stop:
                 continue
             weather_rows.append((*fields, Jsonb(metadata)))

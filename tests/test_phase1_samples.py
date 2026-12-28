@@ -17,6 +17,7 @@ def sample(name: str) -> dict | list:
 
 class TestPhaseOne(unittest.TestCase):
     def test_smard_time_and_values(self) -> None:
+        # Only the solar fixture contains a whole week. The other files cover one hour.
         previous, start, end = sample("smard-index")["timestamps"]
         self.assertLess(previous, start)
         self.assertLessEqual(start, NOON_MS)

@@ -1,3 +1,4 @@
+-- Keep the configured city coordinates stable even if the provider rounds its grid points.
 select *
 from (values
     ('hamburg', 'Hamburg', 53.55, 9.99),

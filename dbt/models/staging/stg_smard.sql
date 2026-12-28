@@ -1,3 +1,4 @@
+-- UTC truncation keeps the two autumn delivery hours distinct in every session time zone.
 select
     series_id,
     interval_start,

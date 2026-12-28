@@ -1,4 +1,4 @@
--- Pearson correlations use pairwise non-null observations.
+-- Pearson correlations use pairwise non-null observations. Check coverage before comparing periods.
 select
     count(*) as hours,
     count(*) filter (where day_ahead_eur_per_mwh < 0) as negative_price_hours,
