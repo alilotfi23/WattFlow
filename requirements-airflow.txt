@@ -1,0 +1,2 @@
+# Install separately from the data environment with the matching Airflow constraints.
+apache-airflow==3.4.1

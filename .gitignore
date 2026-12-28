@@ -1,4 +1,6 @@
 .venv/
+.airflow-venv/
+.airflow-home/
 .env
 .env.*
 __pycache__/

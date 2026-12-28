@@ -183,6 +183,46 @@ dbt build --project-dir dbt --profiles-dir dbt --vars "{quality_start: '2024-06-
 dbt test --project-dir dbt --profiles-dir dbt --select assert_delivery_coverage --vars "{quality_start: '2024-06-15', quality_end: '2024-06-17'}"
 ```
 
+## Tägliche Importe planen und eine Woche erneut laden
+
+Der [Airflow-DAG](dags/wattflow_daily.py) startet **täglich um 06:00 UTC**. Am 8. Januar lädt er den 1. Januar. So bleiben ERA5 sieben Kalendertage für die Veröffentlichung. Der ursprüngliche Ausführungszeitpunkt bestimmt den Zeitraum auch bei Wiederholungen nach Mitternacht. Airflow führt die Läufe nacheinander aus, da sie dieselben Auswertungstabellen verwenden. Verpasste Läufe werden mit expliziten Daten nachgeholt.
+
+| Aufgabe | Funktion |
+| --- | --- |
+| `resolve_window` | Einen UTC-Tag auswählen oder eine manuelle Spanne von 1–7 Tagen prüfen. Nur die Datumsgrenzen werden weitergegeben. |
+| `ingest` | Beide Quellen in einer Transaktion laden. Zwei weitere Versuche mit exponentiell wachsender Wartezeit ab fünf Minuten. |
+| `check_raw` | Quelldaten für den gewünschten Zeitraum prüfen. Bei einem Fehler wird der Modellaufbau blockiert. |
+| `build` | dbt-Modelle und Qualitätsprüfungen ausführen. Fehler vor einem erneuten Lauf untersuchen. |
+
+### Airflow lokal einrichten
+
+Die folgenden Befehle setzen Linux und Python 3.11 voraus. Verwenden Sie unter Windows eine Linux-Umgebung wie WSL2. Erstellen Sie dort zuerst die oben beschriebene Datenumgebung. Die Variablen für Import und dbt müssen auf dieselbe Datenbank zeigen. Airflow erhält wegen seiner Abhängigkeiten eine eigene virtuelle Umgebung. Führen Sie die Befehle in Bash im Hauptordner aus.
+
+```bash
+python3.11 -m venv .airflow-venv
+.airflow-venv/bin/python -m pip install -r requirements-airflow.txt \
+  --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.11.txt
+
+export AIRFLOW_HOME="$PWD/.airflow-home"
+export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+export AIRFLOW__API__HOST=127.0.0.1
+export PYTHONPATH="$PWD"
+export WATTFLOW_BIN="$PWD/.venv/bin"
+.airflow-venv/bin/airflow standalone
+```
+
+Öffnen Sie [Airflow lokal](http://127.0.0.1:8080), melden Sie sich nach den lokalen Anweisungen an und aktivieren Sie `wattflow_daily`. Öffnen Sie für einen manuellen Lauf ein zweites Terminal im gleichen Ordner und wiederholen Sie die export-Befehle. Die Datenbankzugangsdaten bleiben in der Worker-Umgebung. Der Standalone-Modus dient der lokalen Entwicklung. [Airflow einrichten](https://airflow.apache.org/docs/apache-airflow/stable/start.html) · [Installation](https://airflow.apache.org/docs/apache-airflow/stable/installation/installing-from-pypi.html)
+
+```bash
+.airflow-venv/bin/airflow dags trigger wattflow_daily \
+  --conf '{"start":"2024-10-24","end":"2024-10-31"}'
+```
+
+Dieser Lauf umfasst den 24. bis einschließlich 30. Oktober und damit die Herbstzeitumstellung. Warten Sie auf den Erfolg aller vier Aufgaben. Lösen Sie denselben Lauf zur Kontrolle erneut aus. In einer anfangs leeren Datenbank erwarten Sie 2.856 Stromwerte, 507 Wetterzeilen einschließlich der abschließenden Mitternacht, 504 Stadtstunden und 168 nationale Stundenwerte. Bei unveränderten Quellen meldet der zweite Import beide Änderungszähler mit null. Für längere Zeiträume dient das Ende eines Abschnitts als Beginn des nächsten.
+
+Führen Sie `python -m pytest -q tests/test_orchestration.py` in der Entwicklungsumgebung aus. Der Test des Aufgabengraphen benötigt zusätzlich das Airflow SDK. Installieren Sie dafür pytest in der Airflow-Umgebung mit denselben Versionsvorgaben und starten Sie `.airflow-venv/bin/python -m pytest -q tests/test_orchestration.py`. [Worker-Befehle](wattflow/orchestration.py) · [Tests](tests/test_orchestration.py)
+
 ## Das Beispiel überprüfen
 
 Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.
