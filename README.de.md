@@ -63,7 +63,7 @@ Nehmen wir die Nachmittagsstunde aus der ersten Tabelle. SMARD liefert für dies
 | 12:45–13:00 | 7.717,75 MWh |
 | **Ganze Stunde** | **31.521,25 MWh** |
 
-Dazu kommen **12.282,25 MWh** [Windstrom an Land](docs/phase-1/samples/smard-4067.json) und **1.761,25 MWh** [Windstrom auf See](docs/phase-1/samples/smard-1225.json). Zusammen mit dem Solarstrom ergibt das **45.564,75 MWh**. Der Preis für diese Lieferstunde war bereits je Megawattstunde angegeben.
+Dazu kommen **12.282,25 MWh** [Windstrom an Land](docs/data-sources/samples/smard-4067.json) und **1.761,25 MWh** [Windstrom auf See](docs/data-sources/samples/smard-1225.json). Zusammen mit dem Solarstrom ergibt das **45.564,75 MWh**. Der Preis für diese Lieferstunde war bereits je Megawattstunde angegeben.
 
 Beim Wetter bilden wir einen Mittelwert. Die Sonneneinstrahlung wird in Watt pro Quadratmeter (W/m²) angegeben. Aus den drei Ortswerten ergibt sich **(583 + 599 + 321) ÷ 3 = 501 W/m²**.
 
@@ -80,12 +80,12 @@ Beim Wetter bilden wir einen Mittelwert. Die Sonneneinstrahlung wird in Watt pro
 
 Ein Browser genügt. Die Dateien verwenden das Textformat **JSON**. Darin stehen unter einem Namen einzelne Werte oder Listen in eckigen Klammern. Dezimalzahlen verwenden in diesen Dateien einen Punkt.
 
-1. Öffnen Sie die [Datei zur Solarstromerzeugung](docs/phase-1/samples/smard-4068.json) und suchen Sie nach `1718452800000`. Diese Zahl gibt den Stundenbeginn in Millisekunden seit dem 1. Januar 1970 um 0 Uhr UTC an. Jedes Zahlenpaar unter `series` enthält die Anfangszeit und die erzeugte Energie der folgenden 15 Minuten.
+1. Öffnen Sie die [Datei zur Solarstromerzeugung](docs/data-sources/samples/smard-4068.json) und suchen Sie nach `1718452800000`. Diese Zahl gibt den Stundenbeginn in Millisekunden seit dem 1. Januar 1970 um 0 Uhr UTC an. Jedes Zahlenpaar unter `series` enthält die Anfangszeit und die erzeugte Energie der folgenden 15 Minuten.
 2. Addieren Sie den Wert dieses Zahlenpaars und die drei folgenden Werte. Zusammen ergeben sie für 60 Minuten 31.521,25 MWh.
-3. Suchen Sie in der [Preisdatei](docs/phase-1/samples/smard-4169.json) nach demselben Zeitstempel. Der Wert daneben gilt bereits für die ganze Stunde.
-4. Öffnen Sie die [Wetterdatei](docs/phase-1/samples/open-meteo.json). Die drei Gruppen stehen der Reihe nach für Hamburg, Berlin und München. Jede Liste unter `hourly` entspricht einer Tabellenspalte. Einträge an derselben Position gehören zum selben Zeitpunkt.
+3. Suchen Sie in der [Preisdatei](docs/data-sources/samples/smard-4169.json) nach demselben Zeitstempel. Der Wert daneben gilt bereits für die ganze Stunde.
+4. Öffnen Sie die [Wetterdatei](docs/data-sources/samples/open-meteo.json). Die drei Gruppen stehen der Reihe nach für Hamburg, Berlin und München. Jede Liste unter `hourly` entspricht einer Tabellenspalte. Einträge an derselben Position gehören zum selben Zeitpunkt.
 
-[Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
+[Quellen, Feldbeschreibungen und direkte Abfragen](docs/data-sources/README.de.md) · [Beispieldateien](docs/data-sources/samples/) · [Testcode](tests/test_phase1_samples.py)
 
 </details>
 
@@ -250,14 +250,14 @@ WattFlow/
 ├── tests/                        Prüft Python-Code und ausgewählte Datenbankergebnisse
 ├── docs/
 │   ├── images/                   Grafana- und Airflow-Screenshots für beide Anleitungen
-│   └── phase-1/samples/          Echte Beispiele aus beiden Datenquellen
+│   └── data-sources/samples/     Echte Beispiele aus beiden Datenquellen
 ├── .github/workflows/ci.yml      Prüft Änderungen und veröffentlicht Versionen
 └── .releaserc.json               Legt die Regeln für Versionsnummern fest
 ```
 
 **Eine Zahl durch das Projekt verfolgen.** Öffnen Sie diese Dateien der Reihe nach, um nachzuvollziehen, wie die Solarstrommenge ins Dashboard gelangt.
 
-1. Die [Solarstromdaten](docs/phase-1/samples/smard-4068.json) zeigen die ursprünglichen Viertelstundenwerte. Der [Quellenleitfaden](docs/phase-1/README.de.md) erklärt die Zahlen jedes Wertepaars.
+1. Die [Solarstromdaten](docs/data-sources/samples/smard-4068.json) zeigen die ursprünglichen Viertelstundenwerte. Der [Quellenleitfaden](docs/data-sources/README.de.md) erklärt die Zahlen jedes Wertepaars.
 2. Das [Strommodell](dbt/models/marts/fct_electricity_hourly.sql) addiert vier Werte zum Stundenwert `solar_mwh`.
 3. Die [gemeinsame Tabelle](dbt/models/marts/energy_weather_hourly.sql) stellt die Summe neben Wetter und Preis derselben Stunde.
 4. Suchen Sie in der [Dashboard-Datei](grafana/dashboards/wattflow.json) nach `solar_mwh`. Die Division durch 1.000 rechnet die Stundensumme für das Diagramm von MWh in GWh um.
@@ -313,7 +313,7 @@ python -B -m unittest discover -s tests -p "test_phase1_samples.py" -v
 
 Erwarten Sie drei Prüfungen und die Meldung `OK`. Geprüft werden Zeitstempel und Stromwerte, die Solarstromsumme und der negative Preis sowie die Wetterwerte aus dem Beispiel. Eine Fehlermeldung zeigt, welcher Teil des Beispiels von den gespeicherten Dateien abweicht. Die Prüfungen beziehen sich auf die Beispieldaten.
 
-[Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
+[Quellen, Feldbeschreibungen und direkte Abfragen](docs/data-sources/README.de.md) · [Beispieldateien](docs/data-sources/samples/) · [Testcode](tests/test_phase1_samples.py)
 
 </details>
 

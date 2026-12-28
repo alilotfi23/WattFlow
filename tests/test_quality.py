@@ -10,7 +10,7 @@ import pytest
 
 from wattflow.sources import smard_series, weather
 
-SAMPLE = Path(__file__).parents[1] / "docs/phase-1/samples/open-meteo.json"
+SAMPLE = Path(__file__).parents[1] / "docs/data-sources/samples/open-meteo.json"
 BERLIN = ZoneInfo("Europe/Berlin")
 
 

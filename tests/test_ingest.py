@@ -15,7 +15,7 @@ from wattflow.http import Client
 DAY = date(2024, 6, 15)
 START = datetime(2024, 6, 15, tzinfo=UTC)
 END = START + timedelta(days=1)
-SAMPLES = Path(__file__).parents[1] / "docs" / "phase-1" / "samples"
+SAMPLES = Path(__file__).parents[1] / "docs" / "data-sources" / "samples"
 
 
 def sample(name):

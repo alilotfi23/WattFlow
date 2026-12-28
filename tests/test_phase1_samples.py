@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from math import isfinite
 from pathlib import Path
 
-SAMPLES = Path(__file__).resolve().parents[1] / "docs" / "phase-1" / "samples"
+SAMPLES = Path(__file__).resolve().parents[1] / "docs" / "data-sources" / "samples"
 NOON = datetime(2024, 6, 15, 12, tzinfo=UTC)
 NOON_MS = int(NOON.timestamp() * 1000)
 

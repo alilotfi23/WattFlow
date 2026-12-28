@@ -63,7 +63,7 @@ Take the afternoon hour from the table above. SMARD gives four separate amounts 
 | 12:45–13:00 | 7,717.75 MWh |
 | **Full hour** | **31,521.25 MWh** |
 
-Add **12,282.25 MWh** of [onshore wind](docs/phase-1/samples/smard-4067.json) and **1,761.25 MWh** of [offshore wind](docs/phase-1/samples/smard-1225.json). Together with solar, that gives **45,564.75 MWh**. The price for this delivery hour was already quoted per megawatt-hour.
+Add **12,282.25 MWh** of [onshore wind](docs/data-sources/samples/smard-4067.json) and **1,761.25 MWh** of [offshore wind](docs/data-sources/samples/smard-1225.json). Together with solar, that gives **45,564.75 MWh**. The price for this delivery hour was already quoted per megawatt-hour.
 
 The weather side uses an average. Sunlight is measured in watts per square metre (W/m²). The three readings below give **(583 + 599 + 321) ÷ 3 = 501 W/m²**.
 
@@ -80,12 +80,12 @@ The weather side uses an average. Sunlight is measured in watts per square metre
 
 You can check the example in a browser. The source files use **JSON**, a text format that groups information under names and stores lists inside square brackets.
 
-1. Open the [solar generation file](docs/phase-1/samples/smard-4068.json) and search for `1718452800000`. That number is the start of the hour, measured in milliseconds since 1 January 1970 UTC. Each pair under `series` contains a start time and the energy generated in the following 15 minutes.
+1. Open the [solar generation file](docs/data-sources/samples/smard-4068.json) and search for `1718452800000`. That number is the start of the hour, measured in milliseconds since 1 January 1970 UTC. Each pair under `series` contains a start time and the energy generated in the following 15 minutes.
 2. Add the value from that pair and the next three values. Together they cover 60 minutes and give 31,521.25 MWh.
-3. Find the same timestamp in the [price sample](docs/phase-1/samples/smard-4169.json). The value is already the rate for that hour.
-4. Open the [weather sample](docs/phase-1/samples/open-meteo.json). The three groups represent Hamburg, Berlin and Munich in that order. Under `hourly`, read each list like a column in a spreadsheet. The same position in each list belongs to the same timestamp.
+3. Find the same timestamp in the [price sample](docs/data-sources/samples/smard-4169.json). The value is already the rate for that hour.
+4. Open the [weather sample](docs/data-sources/samples/open-meteo.json). The three groups represent Hamburg, Berlin and Munich in that order. Under `hourly`, read each list like a column in a spreadsheet. The same position in each list belongs to the same timestamp.
 
-[Source guide, field definitions and live requests](docs/phase-1/README.md) · [Sample files](docs/phase-1/samples/) · [Test code](tests/test_phase1_samples.py)
+[Source guide, field definitions and live requests](docs/data-sources/README.md) · [Sample files](docs/data-sources/samples/) · [Test code](tests/test_phase1_samples.py)
 
 </details>
 
@@ -250,14 +250,14 @@ WattFlow/
 ├── tests/                        Tests Python code and selected database results
 ├── docs/
 │   ├── images/                   Grafana and Airflow screenshots for both guides
-│   └── phase-1/samples/          Real examples from both data sources
+│   └── data-sources/samples/     Real examples from both data sources
 ├── .github/workflows/ci.yml      Runs automated checks and publishes releases
 └── .releaserc.json               Sets the rules for version numbers
 ```
 
 **Follow one number through the project.** To see where the solar energy figure on the dashboard comes from, open these files in order.
 
-1. [Solar readings](docs/phase-1/samples/smard-4068.json) show the original 15-minute values. The [source guide](docs/phase-1/README.md) explains the numbers in each pair.
+1. [Solar readings](docs/data-sources/samples/smard-4068.json) show the original 15-minute values. The [source guide](docs/data-sources/README.md) explains the numbers in each pair.
 2. [Hourly electricity](dbt/models/marts/fct_electricity_hourly.sql) adds four readings to calculate `solar_mwh`.
 3. [The combined table](dbt/models/marts/energy_weather_hourly.sql) places that total beside the weather and price for the same hour.
 4. In the [dashboard file](grafana/dashboards/wattflow.json), search for `solar_mwh`. Dividing by 1,000 converts the hourly total from MWh to GWh for the chart.
@@ -313,7 +313,7 @@ python -B -m unittest discover -s tests -p "test_phase1_samples.py" -v
 
 Expect three checks and `OK`. They verify the electricity timestamps and values, the solar total and negative price, and the weather measurements used above. A failure identifies which part of the example disagrees with the stored files. These checks cover the sample files only.
 
-[Source guide, field definitions and live requests](docs/phase-1/README.md) · [Sample files](docs/phase-1/samples/) · [Test code](tests/test_phase1_samples.py)
+[Source guide, field definitions and live requests](docs/data-sources/README.md) · [Sample files](docs/data-sources/samples/) · [Test code](tests/test_phase1_samples.py)
 
 </details>
 
