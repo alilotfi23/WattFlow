@@ -1,142 +1,96 @@
+**English** · [Deutsch](README.de.md)
+
 # WattFlow
-**German Energy Data Pipeline**
 
-وقتی آفتاب بیشتری به پنل‌های خورشیدی می‌تابد یا باد شدیدتر می‌وزد، تولید برق آلمان و قیمت آن چه تغییری می‌کنند؟ هدف WattFlow این است که برای هر ساعت، وضعیت هوا، تولید برق، مصرف و قیمت بازار را کنار هم بگذارد تا بتوانیم این رابطه را بررسی کنیم.
+**How do wind, sunshine and temperature relate to renewable electricity generation and electricity prices in Germany?**
 
-> **وضعیت پروژه · فاز ۱ از ۷**  
-> دریافت و بررسی نمونه‌های واقعی انجام شده است. فعلاً با یک مرورگر می‌توانید تمرین این صفحه را تکرار کنید. ذخیره‌سازی خودکار، آزمون‌های نرم‌افزاری و داشبورد در برنامهٔ توسعه هستند.
+Imagine a sunny Saturday. Solar panels are producing electricity across Germany, but many factories are using less power than on a weekday. What happens to the price of electricity? WattFlow brings weather, electricity production, demand and wholesale prices together on one timeline so you can investigate questions like this one hour at a time.
 
-## یک ساعت واقعی از بازار برق آلمان
+## One hour in Germany
 
-۱۵ ژوئن ۲۰۲۴، از ساعت ۱۴ تا ۱۵ به وقت آلمان (۱۲ تا ۱۳ به وقت جهانی)، نیروگاه‌های خورشیدی آلمان **۳۱٬۵۲۱٫۲۵ مگاوات‌ساعت** برق تولید کردند. قیمت روزبعد برای تحویل برق در همان ساعت **منفی ۸۰٫۰۱ یورو به‌ازای هر مگاوات‌ساعت** بود.
+On **15 June 2024, from 2 to 3 pm in Berlin** (12:00–13:00 UTC), solar installations across Germany produced **31,521.25 megawatt-hours**. The day-ahead price for that same delivery hour in the Germany–Luxembourg market was **−€80.01 per megawatt-hour**.
 
-«روزبعد» یعنی خریدار و فروشنده یک روز زودتر برای تحویل برق در ساعت مشخصی معامله می‌کنند. قیمت منفی یعنی در آن بازار، فروشنده برای تحویل برق به خریدار پول می‌دهد. صورتحساب خانوارها به قراردادشان بستگی دارد.
+- A **megawatt-hour (MWh)** is a quantity of energy. A machine drawing one megawatt for one hour uses one megawatt-hour, or 1,000 kilowatt-hours.
+- A **day-ahead price** is agreed the day before the electricity is delivered. A negative wholesale price means sellers pay buyers to take electricity for that delivery period. What households pay depends on their contracts.
+- **UTC** is a shared clock that keeps running without daylight-saving changes. Berlin was two hours ahead of UTC that day.
 
-در همان بازه، شدت متوسط تابش خورشید در سه نقطه متفاوت بود. دما و باد را در ابتدای ساعت خواندیم.
+The weather varied across Germany. These estimates come from the ERA5 weather model via Open-Meteo.
 
-| شهر | دما (°C) | سرعت باد (km/h) | تابش متوسط (W/m²) |
+| Location | Air temperature at 12:00 UTC | Wind at 12:00 UTC | Average sunlight from 12:00 to 13:00 UTC |
 | --- | ---: | ---: | ---: |
-| هامبورگ | 17.4 | 25.4 | 688 |
-| برلین | 20.5 | 26.6 | 378 |
-| مونیخ | 16.9 | 10.5 | 492 |
+| Hamburg | 16.3 °C | 23.2 km/h | 583 W/m² |
+| Berlin | 19.6 °C | 21.1 km/h | 599 W/m² |
+| Munich | 17.3 °C | 15.8 km/h | 321 W/m² |
 
-این یک مشاهده است. برای بررسی رابطه باید ساعت‌های زیادی را با توجه به فصل، ساعت روز و میزان مصرف مقایسه کنیم. هوای سه نقطه فقط نمونه‌ای از شرایط کشور است. قیمت هم پیش از مشخص شدن هوای واقعی تعیین شده است.
+One hour shows that high solar output and a negative price can occur together. To understand how often that happens, compare many hours with similar demand, season and time of day. The auction took place before the weather unfolded, so a link between observed weather and prices alone cannot establish cause and effect.
 
-## همین مثال را در مرورگر تکرار کنید
+## Follow the numbers yourself
 
-**۱. تولید خورشیدی را پیدا کنید.** [فایل هفتگی خورشیدی SMARD](https://www.smard.de/app/chart_data/4068/DE/4068_DE_quarterhour_1717970400000.json) را باز کنید. قالب فایل JSON است، یعنی اطلاعات به شکل فهرست‌ها و جفت‌های نام و مقدار نوشته شده‌اند. در فهرست `series` هر جفت عدد یک زمان و یک مقدار است. با جست‌وجوی `1718452800000` اولین ربع ساعت را پیدا کنید.
+You can check the example in a browser. The source files use **JSON**, a text format that groups information under names and stores lists inside square brackets.
 
-| آغاز بازه به وقت جهانی | انرژی تولیدشده در ۱۵ دقیقه (MWh) |
+1. Open the [solar generation file](docs/phase-1/samples/smard-4068.json) and search for `1718452800000`. That number is the start of the hour, measured in milliseconds since 1 January 1970 UTC. Each pair under `series` contains a start time and the energy generated in the following 15 minutes.
+2. Add the four values below. Each one covers a different part of the hour.
+3. Find the same timestamp in the [price sample](docs/phase-1/samples/smard-4169.json). The value is already the rate for that hour.
+4. Open the [weather sample](docs/phase-1/samples/open-meteo.json). The three groups represent Hamburg, Berlin and Munich in that order. Under `hourly`, read each list like a column in a spreadsheet. The same position in each list belongs to the same timestamp.
+
+| Time in UTC | Solar energy in Germany |
 | --- | ---: |
-| 12:00 | 8,003.00 |
-| 12:15 | 7,933.50 |
-| 12:30 | 7,867.00 |
-| 12:45 | 7,717.75 |
-| **جمع یک ساعت** | **31,521.25** |
+| 12:00–12:15 | 8,003.00 MWh |
+| 12:15–12:30 | 7,933.50 MWh |
+| 12:30–12:45 | 7,867.00 MWh |
+| 12:45–13:00 | 7,717.75 MWh |
+| **Full hour** | **31,521.25 MWh** |
 
-یک مگاوات‌ساعت مقدار انرژی تولیدی دستگاهی است که یک ساعت با توان ثابت یک مگاوات کار کند. چون هر ردیف انرژی یک بازهٔ جداگانه را نشان می‌دهد، چهار عدد را جمع می‌کنیم.
+**Why look at two weather timestamps?** Temperature and wind describe a moment. For this example we use the start of the hour. Sunlight is the average over the preceding hour, so the value labelled 13:00 describes 12:00–13:00. In Hamburg, reading the 12:00 entry instead would give 708 W/m² in place of 583 W/m².
 
-**۲. قیمت را بخوانید.** در [فایل قیمت روزبعد](https://www.smard.de/app/chart_data/4169/DE/4169_DE_hour_1717970400000.json) همان عدد زمانی را جست‌وجو کنید. مقدار کنارش باید `-80.01` باشد. این نرخ برای یک واحد انرژی است. جمع کردن نرخ‌ها قیمت یک ساعت را به دست نمی‌دهد.
+## How data travels through WattFlow
 
-**۳. هوا را کنار برق بگذارید.** [پاسخ سه شهر از Open-Meteo](https://archive-api.open-meteo.com/v1/archive?latitude=53.55,52.52,48.14&longitude=9.99,13.41,11.58&start_date=2024-06-15&end_date=2024-06-15&hourly=temperature_2m,wind_speed_10m,shortwave_radiation&timezone=GMT) را باز کنید. هر بخش متعلق به یک شهر است، به ترتیب هامبورگ، برلین و مونیخ. فهرست‌های داخل `hourly` مثل ستون‌های یک جدول‌اند. مثلاً سیزدهمین زمان با سیزدهمین مقدار دما جفت می‌شود.
-
-> **چرا برای این ساعت دو زمان می‌خوانیم؟** دما و باد در ساعت ۱۲ وضعیت همان لحظه را نشان می‌دهند. تابشِ ثبت‌شده در ساعت ۱۳ میانگین ساعت ۱۲ تا ۱۳ است. برای آخرین ساعت روز هم به دادهٔ نیمه‌شب روز بعد نیاز داریم. [تعریف متغیرهای هواشناسی](https://open-meteo.com/en/docs/historical-weather-api)
-
-## راهنمای داده‌ها
-
-### برق و قیمت · Bundesnetzagentur | SMARD.de
-
-برای دریافت داده، مرورگر از یک نشانی مشخص اطلاعات می‌خواهد و سرویس پاسخ می‌دهد. برنامه هم بعداً همین کار را از طریق رابط دریافت داده یا API انجام خواهد داد.
-
-در [فهرست زمان‌های شروع فایل‌های خورشیدی](https://www.smard.de/app/chart_data/4068/DE/index_quarterhour.json)، مقادیر `timestamps` زمان شروع فایل‌ها هستند. برای مثال بالا فایل با شناسهٔ `1717970400000` را انتخاب کردیم. داخل فایل، عدد اول هر جفت در `series` تعداد میلی‌ثانیه‌های گذشته از ابتدای سال ۱۹۷۰ به وقت جهانی است. معنای عدد دوم به سری بستگی دارد.
-
-| سری و نمونهٔ واقعی | معنای مقدار | واحد | فاصله در نمونه |
-| --- | --- | --- | --- |
-| [4068](https://www.smard.de/app/chart_data/4068/DE/4068_DE_quarterhour_1717970400000.json) | انرژی تولیدی پنل‌های خورشیدی | MWh | ۱۵ دقیقه |
-| [4067](https://www.smard.de/app/chart_data/4067/DE/4067_DE_quarterhour_1717970400000.json) | انرژی تولیدی توربین‌های بادی روی خشکی | MWh | ۱۵ دقیقه |
-| [1225](https://www.smard.de/app/chart_data/1225/DE/1225_DE_quarterhour_1717970400000.json) | انرژی تولیدی توربین‌های بادی دریایی | MWh | ۱۵ دقیقه |
-| [410](https://www.smard.de/app/chart_data/410/DE/410_DE_quarterhour_1717970400000.json) | بار شبکه، شاخص مصرف برق | MWh | ۱۵ دقیقه |
-| [4169](https://www.smard.de/app/chart_data/4169/DE/4169_DE_hour_1717970400000.json) | قیمت روزبعد منطقهٔ معاملاتی آلمان و لوکزامبورگ | €/MWh | یک ساعت |
-
-از ۱ اکتبر ۲۰۲۵ بازار روزبعد به معاملات ۱۵ دقیقه‌ای تغییر کرده است. هنگام بررسی هر فایل باید فاصلهٔ واقعی زمان‌ها را بخوانیم. برای گزارش میانگین زمانی قیمت یک ساعت، چهار نرخ ۱۵ دقیقه‌ای کامل را میانگین می‌گیریم. [توضیح SMARD دربارهٔ تغییر بازار](https://www.smard.de/en/15-minute-wholesale-prices-available-218078)
-
-نشانی‌های بالا مسیر دریافت دادهٔ نمودارهای سایت هستند و ممکن است تغییر کنند. برای آن‌ها سقف رسمی درخواست پیدا نکردیم. در [مرکز دانلود](https://www.smard.de/en/downloadcenter/download-market-data/) می‌توان حداکثر دو سال داده را در یک فایل گرفت. این محدودیت مربوط به خروجی دانلودی است.
-
-### آب‌وهوا · Open-Meteo
-
-داده‌های تاریخی از مدل‌های هواشناسی به دست می‌آیند. مختصات درخواستی به ترتیب عرض و طول جغرافیایی برای هامبورگ (53.55, 9.99)، برلین (52.52, 13.41) و مونیخ (48.14, 11.58) هستند.
-
-| فیلد | چطور آن را بخوانیم؟ |
-| --- | --- |
-| `latitude` و `longitude` | مختصات نقطهٔ مدل در پاسخ که ممکن است کمی با مختصات درخواستی فرق کند |
-| `timezone` و `utc_offset_seconds` | منطقهٔ زمانی و اختلاف آن با زمان جهانی بر حسب ثانیه، در این نمونه GMT و صفر |
-| `hourly.time` | تاریخ و ساعت هر ردیف، مثل `2024-06-15T12:00` |
-| `hourly_units` | واحد هر ستون، برای تشخیص تفاوت‌هایی مثل کیلومتر بر ساعت و متر بر ثانیه |
-| `hourly.temperature_2m` | دمای لحظه‌ای هوا در ارتفاع دو متری، درجهٔ سلسیوس |
-| `hourly.wind_speed_10m` | سرعت لحظه‌ای باد در ارتفاع ده متری، کیلومتر بر ساعت. سرعت در ارتفاع پره‌های توربین ممکن است متفاوت باشد |
-| `hourly.shortwave_radiation` | میانگین تابش خورشید روی سطح افقی در ساعت گذشته، وات بر متر مربع |
-
-برای استفادهٔ رایگان غیرتجاری، تعداد فراخوانی‌ها باید کمتر از ۶۰۰ در دقیقه، ۵٬۰۰۰ در ساعت و ۱۰٬۰۰۰ در روز باشد. [شرایط Open-Meteo](https://open-meteo.com/en/terms)
-
-## مسیر طراحی‌شدهٔ داده
+A data pipeline is a repeatable sequence of steps. Think of keeping the original receipts, entering their amounts in a spreadsheet, checking the totals and drawing a chart. Here the receipts are readings from two public services.
 
 ```mermaid
 flowchart TD
-    S["SMARD · برق و قیمت"] --> P["Python · دریافت داده"]
-    W["Open-Meteo · هوا"] --> P
-    P --> R[("PostgreSQL · دادهٔ خام")]
-    R --> D["dbt · یکسان‌سازی زمان و واحد"]
-    D --> Q{"آیا بررسی کیفیت موفق بود؟"}
-    Q -->|بله| H[("PostgreSQL · جدول‌های ساعتی")]
-    Q -->|خیر| F["توقف انتشار و گزارش خطا"]
-    H --> G["Grafana · نمودارها"]
+    S["SMARD: electricity and prices"] --> P["Python: collect readings"]
+    W["Open-Meteo: weather"] --> P
+    P --> R[("PostgreSQL: original records")]
+    R --> D["dbt: align times and units"]
+    D --> Q{"Quality checks pass?"}
+    Q -->|Yes| H[("Hourly tables")]
+    Q -->|No| F["Stop publication and report the error"]
+    H --> G["Grafana: compare trends"]
 ```
 
-فرض کنید هر روز چند فایل از دو اداره به دستتان می‌رسد. اول اصل فایل‌ها را بایگانی می‌کنید، بعد ساعت‌ها و واحدهایشان را یکسان می‌کنید. سرانجام گزارش را با مدارک اولیه تطبیق می‌دهید. به این زنجیرهٔ تکرارپذیر «پایپ‌لاین داده» می‌گوییم.
-
-| جزء | کارش در WattFlow |
+| Component | Purpose in the design |
 | --- | --- |
-| Python | داده‌های بازهٔ خواسته‌شده را می‌گیرد و همراه با شناسهٔ منبع ثبت می‌کند. |
-| PostgreSQL | پایگاه داده است. بخش `raw` نسخهٔ اولیه را برای بازبینی نگه می‌دارد. جدول‌های گزارش جداگانه ذخیره می‌شوند. |
-| dbt | ابتدا در مرحلهٔ آماده‌سازی یا staging نام‌ها، نوع مقادیر و ساعت‌ها را هماهنگ می‌کند. سپس جدول‌های اندازه‌گیری (fact) و جدول‌های توضیحی مثل شهر و زمان (dimension) را می‌سازد. |
-| آزمون‌های dbt | ردیف تکراری، مقدار گم‌شده و فاصلهٔ زمانی غیرمنتظره در جدول‌ها را پیدا می‌کنند. |
-| pytest | رفتار برنامهٔ پایتون را با ورودی‌های مشخص، مثلاً پاسخ ناقص یا روز تغییر ساعت، بررسی می‌کند. |
-| Airflow | ترتیب و زمان اجرای روزانه را مدیریت می‌کند. اگر دریافت یک روز شکست بخورد، می‌تواند دوباره تلاش کند یا روزهای گذشته را از نو بگیرد. |
-| Docker Compose | سرویس‌ها را با تنظیمات مشخص کنار هم اجرا می‌کند تا راه‌اندازی روی رایانهٔ دیگر قابل تکرار باشد. |
-| GitHub Actions | با تغییر کد، بررسی‌ها را در محیط جداگانه اجرا می‌کند تا خطا پیش از انتشار مشخص شود. |
-| Grafana | از جدول‌های تأییدشده نمودار می‌سازد تا بتوان تولید، آب‌وهوا، مصرف و قیمت را در یک بازه مقایسه کرد. |
+| Python | Requests a time range from each service and labels the returned readings with their source. |
+| PostgreSQL | Keeps the original readings in a separate area called `raw` so a result can be traced back to its source. |
+| dbt Core | Standardizes field names, units and times. Measurement tables hold quantities and prices. Reference tables describe locations and hours. |
+| dbt tests | Check the tables for missing values, repeated records and unexpected gaps. |
+| pytest | Checks how the Python logic handles situations such as an incomplete response or a clock change. |
+| Apache Airflow | Coordinates daily tasks, retries interrupted requests and schedules a past week for reprocessing. |
+| Docker Compose | Describes how the services start together with consistent settings on different computers. |
+| GitHub Actions | Runs automated checks when the repository changes so errors can be caught before release. |
+| Grafana | Presents aligned time series so a reader can compare weather, production, demand and prices. |
 
-### سه تصمیم مهم برای گزارش ساعتی
+## Decisions that change the answer
 
-- **زمان** را با UTC، ساعت مرجع جهانی، نگه می‌داریم و برای نمایش به `Europe/Berlin` تبدیل می‌کنیم. در پاییز دو ساعت با برچسب محلی یکسان می‌توانند دو زمان واقعی متفاوت باشند.
-- **مکان** را در نظر می‌گیریم. برای هر ساعت یک مقدار تولید ملی و سه ردیف هوا داریم. اگر تولید را در هر سه ردیف تکرار و سپس جمع کنیم، کل تولید سه برابر می‌شود. در گزارش ملی ابتدا داده‌های هوا را به یک ردیف برای هر ساعت تبدیل می‌کنیم.
-- **مقدار گم‌شده** را از صفر و قیمت منفی جدا می‌کنیم. تولید خورشیدی صفر در شب طبیعی است. اگر یک ربع ساعت از فایل حذف شده باشد، جمع سه ربع ساعت را به عنوان تولید کامل ساعت منتشر نمی‌کنیم.
+- **Keep the geography straight.** Generation and grid load cover Germany. The price covers Germany and Luxembourg. Weather comes from three model grid points. For a national comparison, average the three weather values first. Joining the same national output to three cities and summing it would triple the total.
+- **Define renewable output precisely.** The comparison covers solar, onshore wind and offshore wind. Hydropower and biomass are outside this measure. Wind measured ten metres above land is only a rough indicator of wind at turbine height or at sea.
+- **Use a common clock.** A local day in Germany can have 23, 24 or 25 hours. Storing UTC preserves both occurrences of the repeated hour in autumn. Convert to Berlin time for display.
+- **Distinguish zero from missing data.** Zero solar generation at night and negative market prices can be valid. A missing quarter-hour leaves the hourly energy total incomplete.
+- **Match units to the calculation.** Add energy quantities. For four equal-length price intervals, take their arithmetic mean to describe the average hourly rate. The day-ahead market moved to 15-minute trading on 1 October 2025.
 
-## نتیجهٔ بررسی فاز اول
+## Run the example checks
 
-این بررسی‌ها مستقیماً روی پاسخ سرویس‌ها انجام شدند و در حال حاضر دستی قابل تکرارند.
+Install Python 3.11 or newer and open a terminal in the folder containing this README. The checks read the bundled samples offline using only the Python standard library.
 
-| بررسی | نتیجهٔ مشاهده‌شده |
-| --- | --- |
-| ۱۵ ژوئن ۲۰۲۴ به وقت جهانی، برق | ۴ سری × ۹۶ مقدار و ۲۴ قیمت ساعتی، مجموعاً ۴۰۸ مقدار با فاصلهٔ زمانی درست و بدون مقدار خالی |
-| همان روز، هوا | ۳ شهر × ۲۴ ساعت × ۳ متغیر، مجموعاً ۲۱۶ مقدار، با ترتیب زمانی درست و بدون مقدار خالی |
-| [۳۱ مارس ۲۰۲۴](https://www.smard.de/app/chart_data/4068/DE/4068_DE_quarterhour_1711321200000.json) به وقت آلمان | ۹۲ زمان یکتای خورشیدی، معادل روز ۲۳ ساعته |
-| [۲۷ اکتبر ۲۰۲۴](https://www.smard.de/app/chart_data/4068/DE/4068_DE_quarterhour_1729461600000.json) به وقت آلمان | ۱۰۰ زمان یکتای خورشیدی، معادل روز ۲۵ ساعته |
+```sh
+python -B -m unittest discover -s tests -v
+```
 
-برای تکرار دو بررسی آخر، زمان شروع هر ربع ساعت را به وقت برلین تبدیل کنید و فقط ردیف‌های بین نیمه‌شب آن روز و قبل از نیمه‌شب بعدی را بشمارید.
+Expect three checks and `OK`. They verify the electricity timestamps and values, the solar total and negative price, and the weather measurements used above. A failure identifies which part of the example disagrees with the stored files. These checks cover the sample files only.
 
-## مسیر توسعه و معیار پایان هر فاز
+[Source guide, field definitions and live requests](docs/phase-1/README.md) · [Sample files](docs/phase-1/samples/) · [Test code](tests/test_phase1_samples.py)
 
-| فاز | چه زمانی تمام می‌شود؟ |
-| --- | --- |
-| **۱ · شناخت منابع — در حال انجام** | بتوانیم معنی، واحد، مکان و زمان هر فیلد را روی نمونهٔ واقعی توضیح دهیم. |
-| ۲ · دریافت و ذخیره | اجرای دوبارهٔ یک بازه در `raw` ردیف تکراری نسازد. |
-| ۳ · مدل‌سازی | یک پرس‌وجو هوا، تولید و قیمت را به تفکیک ساعت کنار هم نشان دهد. |
-| ۴ · کیفیت | دادهٔ معیوب اجرای پردازش را متوقف کند و روزهای تغییر ساعت درست پردازش شوند. |
-| ۵ · زمان‌بندی | اجرای روزانه و بارگیری مجدد هر هفتهٔ گذشته بدون تکرار داده کار کند. |
-| ۶ · راه‌اندازی | روی یک نسخهٔ تازه از مخزن بتوان با چند دستور مستند سرویس‌ها و داشبورد را اجرا کرد و آزمون‌های خودکار موفق شوند. |
-| ۷ · ارائه | معماری نهایی، روش اجرا، تصمیم‌های واقعی و یافته‌های قابل بازتولید در همین راهنما ثبت شوند. |
+## Sources and reuse
 
-## منابع و مجوز
-
-منبع دادهٔ برق **Bundesnetzagentur | SMARD.de** است. برای شرایط انتساب و وضعیت مجوز قیمت‌های عمده‌فروشی، [راهنمای استفاده از داده‌های SMARD](https://www.smard.de/en/datennutzung) را ببینید. داده‌های هواشناسی از [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api) با مجوز [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) گرفته شده‌اند. انتخاب بازه، هم‌تراز کردن زمان‌ها و جمع تولید ساعتی در این مثال کار WattFlow است. [مجوز مخزن](LICENSE) به محتوای خود پروژه مربوط است.
+Electricity data comes from **Bundesnetzagentur | SMARD.de**. See [SMARD data use](https://www.smard.de/en/datennutzung) for attribution and the specific notice on wholesale prices. Weather estimates come from [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api) using ECMWF ERA5 data via Copernicus, with [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution. WattFlow selected intervals, aligned timestamps and calculated hourly totals. The [repository license](LICENSE) covers the project's own work.
