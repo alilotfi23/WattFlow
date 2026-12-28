@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: dim_hour
+    description: Distinct SMARD delivery hours. Berlin wall time may repeat in October.
+    columns:
+      - name: hour_utc
+        description: Absolute start instant (timestamptz), the join key across facts.
+  - name: dim_location
+    description: The three requested weather locations and their WGS84 coordinates.
+  - name: fct_electricity_hourly
+    description: One row per delivery hour. German energy totals and DE-LU time-average prices.
+  - name: fct_weather_hourly
+    description: One row per location and delivery hour, with radiation aligned to interval start.
+  - name: energy_weather_hourly
+    description: National hourly data with equally weighted three-city weather means.
+    columns:
+      - name: wind_and_solar_mwh
+        description: Solar plus onshore and offshore wind, excluding other renewables.
+      - name: day_ahead_eur_per_mwh
+        description: Day-ahead price in EUR per MWh. Negative values are valid.

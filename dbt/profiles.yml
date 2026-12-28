@@ -1,0 +1,13 @@
+wattflow:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      user: "{{ env_var('PGUSER') }}"
+      password: "{{ env_var('DBT_ENV_SECRET_PGPASSWORD') }}"
+      dbname: "{{ env_var('PGDATABASE') }}"
+      schema: analytics
+      sslmode: "{{ env_var('PGSSLMODE', 'prefer') }}"
+      threads: 2

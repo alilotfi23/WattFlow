@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: wattflow_raw
+    schema: raw
+    description: Observations loaded by wattflow.ingest in the same PostgreSQL database.
+    tables:
+      - name: smard
+        description: One value per series, region, resolution and delivery interval start.
+      - name: weather
+        description: One ERA5 timestamp per location, including the closing midnight.

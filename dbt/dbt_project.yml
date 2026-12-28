@@ -1,0 +1,13 @@
+name: wattflow
+version: '1.0.0'
+config-version: 2
+profile: wattflow
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+
+models:
+  wattflow:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

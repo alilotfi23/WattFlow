@@ -108,6 +108,60 @@ ruff check wattflow tests
 
 For the PostgreSQL test, set `TEST_DATABASE_URL` to a separate disposable database without a `raw` schema. The test rolls back its changes and skips when the variable is absent. It verifies repeat loads, corrections and rollback after a deliberately failed write. [Loader](wattflow/ingest.py) · [API readers](wattflow/sources.py) · [HTTP retries](wattflow/http.py) · [Tests](tests/test_ingest.py)
 
+## Build the hourly tables with dbt
+
+After loading the raw data, install the separately pinned dbt tools in your active environment. Use the same PostgreSQL database for both steps. dbt reads the individual connection settings from the environment through the [profile](dbt/profiles.yml).
+
+| Variable | Value |
+| --- | --- |
+| `PGHOST`, `PGPORT` | Server and port (default 5432) |
+| `PGDATABASE`, `PGUSER` | Database and role with read access to `raw` and permission to create and manage `analytics` |
+| `DBT_ENV_SECRET_PGPASSWORD` | Database password supplied by your secret manager |
+| `PGSSLMODE` | Connection security mode (default `prefer`) |
+
+Run these commands from the repository root. Rebuild after each import to refresh the tables.
+
+```sh
+python -m pip install -r requirements-dbt.txt
+dbt parse --project-dir dbt --profiles-dir dbt
+dbt compile --project-dir dbt --profiles-dir dbt
+dbt build --project-dir dbt --profiles-dir dbt
+```
+
+The two [staging views](dbt/models/staging/) standardize source columns. The [reporting tables](dbt/models/marts/) use the following levels of detail.
+
+| Table in `analytics` | One row represents |
+| --- | --- |
+| `dim_hour` | One hour present in SMARD, with Berlin time and UTC offset |
+| `dim_location` | One requested city and its coordinates |
+| `fct_electricity_hourly` | One hour of national production, load and market prices |
+| `fct_weather_hourly` | One city in one delivery hour |
+| `energy_weather_hourly` | One delivery hour with national figures and three-city weather means |
+
+A missing quarter-hour leaves that energy value empty. An incomplete set of cities leaves the corresponding weather mean empty. The closing midnight supplies radiation without adding an extra delivery hour. Use the following SQL in a PostgreSQL client to inspect the worked example. The explicit UTC conversion keeps the display independent of your local time zone.
+
+```sql
+select hour_utc at time zone 'UTC' as delivery_utc,
+       mean_radiation_w_m2, mean_wind_speed_kmh, mean_temperature_c,
+       solar_mwh, wind_onshore_mwh, wind_offshore_mwh,
+       grid_load_mwh, day_ahead_eur_per_mwh
+from analytics.energy_weather_hourly
+where hour_utc = timestamptz '2024-06-15 12:00:00+00';
+```
+
+The result should contain one row with 501 W/m², 31,521.25 MWh of solar energy and a price of −80.01 €/MWh. For correlations across all loaded hours, run the SQL generated from [weather_relationships.sql](dbt/analyses/weather_relationships.sql) at `dbt/target/compiled/wattflow/analyses/weather_relationships.sql` after compilation. A correlation near +1 indicates that two values tend to rise together. A value near −1 indicates opposite directions. The choice of dates matters.
+
+### Reproduce the reference checks
+
+Load these two windows in addition to the June example. Install the development dependencies above and set `MODEL_TEST_DATABASE_URL` to the database containing the models. The [read-only checks](tests/test_models.py) compare the June example, the repeated hour in October and the first four quarter-hour prices after the market change. Historical corrections may change the reference values.
+
+```sh
+python -m wattflow.ingest --start 2024-10-26 --end 2024-10-28
+python -m wattflow.ingest --start 2025-09-30 --end 2025-10-02
+dbt build --project-dir dbt --profiles-dir dbt
+python -m pytest tests/test_models.py -q
+```
+
 ## Run the example checks
 
 Install Python 3.11 or newer and open a terminal in the folder containing this README. The checks read the bundled samples offline using only the Python standard library.

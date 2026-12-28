@@ -6,3 +6,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml

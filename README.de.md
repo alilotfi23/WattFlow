@@ -108,6 +108,60 @@ ruff check wattflow tests
 
 Setzen Sie für den PostgreSQL-Test `TEST_DATABASE_URL` auf eine separate Testdatenbank ohne Schema `raw`. Der Test macht seine Änderungen rückgängig und wird bei fehlender Variable übersprungen. Geprüft werden Wiederholungen, Korrekturen und das Zurückrollen nach einem absichtlich ausgelösten Schreibfehler. [Import](wattflow/ingest.py) · [Datenquellen](wattflow/sources.py) · [HTTP-Wiederholungen](wattflow/http.py) · [Tests](tests/test_ingest.py)
 
+## Stundentabellen mit dbt erstellen
+
+Installieren Sie nach dem Import die separat festgelegten dbt-Versionen in Ihrer aktiven Umgebung. Verwenden Sie für beide Schritte dieselbe PostgreSQL-Datenbank. dbt liest die einzelnen Verbindungsdaten über das [Profil](dbt/profiles.yml) aus der Umgebung.
+
+| Variable | Wert |
+| --- | --- |
+| `PGHOST`, `PGPORT` | Server und Port (Standard 5432) |
+| `PGDATABASE`, `PGUSER` | Datenbank und Rolle mit Lesezugriff auf `raw` und Berechtigung zum Erstellen und Verwalten von `analytics` |
+| `DBT_ENV_SECRET_PGPASSWORD` | Datenbankpasswort aus der Geheimnisverwaltung |
+| `PGSSLMODE` | Sicherheitsmodus der Verbindung (Standard `prefer`) |
+
+Führen Sie diese Befehle im Hauptordner des Repositorys aus. Aktualisieren Sie die Tabellen nach jedem Import durch einen erneuten Aufruf von `dbt build`.
+
+```sh
+python -m pip install -r requirements-dbt.txt
+dbt parse --project-dir dbt --profiles-dir dbt
+dbt compile --project-dir dbt --profiles-dir dbt
+dbt build --project-dir dbt --profiles-dir dbt
+```
+
+Die beiden [Staging-Views](dbt/models/staging/) vereinheitlichen die Spalten der Quellen. Die [Auswertungstabellen](dbt/models/marts/) unterscheiden sich in ihrem Detailgrad.
+
+| Tabelle in `analytics` | Bedeutung einer Zeile |
+| --- | --- |
+| `dim_hour` | Eine in SMARD vorhandene Stunde mit Berliner Ortszeit und UTC-Versatz |
+| `dim_location` | Eine angefragte Stadt mit Koordinaten |
+| `fct_electricity_hourly` | Eine Stunde mit landesweiter Erzeugung, Netzlast und Marktpreis |
+| `fct_weather_hourly` | Eine Stadt in einer Lieferstunde |
+| `energy_weather_hourly` | Eine Lieferstunde mit nationalen Werten und Wettermitteln über drei Städte |
+
+Fehlt eine Viertelstunde, bleibt der entsprechende Energiewert leer. Bei unvollständigen Ortsdaten bleibt das jeweilige Wettermittel leer. Der Mitternachtswert liefert die letzte Einstrahlung, ohne eine weitere Lieferstunde zu erzeugen. Führen Sie die folgende Abfrage in einem PostgreSQL-Client aus. Die explizite Umrechnung in UTC macht die Anzeige unabhängig von Ihrer lokalen Zeitzone.
+
+```sql
+select hour_utc at time zone 'UTC' as delivery_utc,
+       mean_radiation_w_m2, mean_wind_speed_kmh, mean_temperature_c,
+       solar_mwh, wind_onshore_mwh, wind_offshore_mwh,
+       grid_load_mwh, day_ahead_eur_per_mwh
+from analytics.energy_weather_hourly
+where hour_utc = timestamptz '2024-06-15 12:00:00+00';
+```
+
+Das Ergebnis sollte eine Zeile mit 501 W/m², 31.521,25 MWh Solarstrom und einem Preis von −80,01 €/MWh enthalten. Für Korrelationen über alle geladenen Stunden führen Sie nach dem Kompilieren die aus [weather_relationships.sql](dbt/analyses/weather_relationships.sql) erzeugte Datei `dbt/target/compiled/wattflow/analyses/weather_relationships.sql` aus. Ein Wert nahe +1 bedeutet, dass beide Größen meist gemeinsam steigen. Ein Wert nahe −1 weist auf gegenläufige Entwicklungen hin. Die Auswahl der Tage beeinflusst das Ergebnis.
+
+### Referenzprüfungen wiederholen
+
+Laden Sie zusätzlich zum Juni-Beispiel die folgenden beiden Zeiträume. Installieren Sie die oben genannten Testabhängigkeiten und setzen Sie `MODEL_TEST_DATABASE_URL` auf die Datenbank mit den Modellen. Die [nur lesenden Prüfungen](tests/test_models.py) kontrollieren das Juni-Beispiel, die doppelte Stunde im Oktober und die ersten vier Viertelstundenpreise nach der Marktumstellung. Historische Korrekturen können die Referenzwerte ändern.
+
+```sh
+python -m wattflow.ingest --start 2024-10-26 --end 2024-10-28
+python -m wattflow.ingest --start 2025-09-30 --end 2025-10-02
+dbt build --project-dir dbt --profiles-dir dbt
+python -m pytest tests/test_models.py -q
+```
+
 ## Das Beispiel überprüfen
 
 Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.
