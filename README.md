@@ -6,6 +6,31 @@
 
 Imagine a sunny Saturday. Solar panels are producing electricity across Germany, but many factories are using less power than on a weekday. What happens to the price of electricity? WattFlow brings weather, electricity production, demand and wholesale prices together on one timeline so you can investigate questions like this one hour at a time.
 
+## What the reference week shows
+
+From **10 to 16 June 2024 UTC**, Germany generated **4,406 GWh** from wind and solar. The Germany–Luxembourg day-ahead price averaged **€63.94/MWh** and fell below zero in **20 of 168 hours**. Hours with more wind and solar generation tended to have lower prices.
+
+The table compares measurements for the same delivery hour. A Pearson correlation close to +1 means the values tend to rise together. A value close to −1 means they tend to move in opposite directions. A value near zero indicates a weak linear relationship.
+
+| Hourly comparison | Correlation |
+| --- | ---: |
+| Sunlight and solar generation | +0.974 |
+| Wind speed and onshore wind generation | +0.602 |
+| Temperature and grid load | +0.178 |
+| Sunlight and price | −0.395 |
+| Wind speed and price | −0.515 |
+| Temperature and price | −0.305 |
+| Wind and solar generation combined and price | −0.649 |
+
+The daily cycle accounts for part of the strong sunlight relationship. Both sunlight and solar output approach zero at night. This single June week cannot describe winter demand or establish how much a change in wind would move prices. The weather figures give Hamburg, Berlin and Munich equal weight. National generation depends on where turbines and panels are installed.
+
+After starting Compose, reproduce the table with the [reference query](sql/reference_week.sql). The dates stay fixed even after Airflow loads additional days. Data providers may revise historical observations.
+
+```sh
+docker compose cp sql/reference_week.sql postgres:/tmp/reference_week.sql
+docker compose exec -T postgres psql -U grafana_reader -d wattflow -f /tmp/reference_week.sql
+```
+
 ## Quick start with Docker Compose
 
 Install Git, Python 3.11+ and Docker with the Compose v2 plugin or newer. Use Linux containers. The first run downloads images and a real week of public data. Keep ports 3000 and 8080 free on your computer.
@@ -68,14 +93,18 @@ A data pipeline is a repeatable sequence of steps. Think of keeping the original
 
 ```mermaid
 flowchart TD
+    A["Airflow · daily run or backfill"] --> P
+    B["Compose · reference week"] --> P
     S["SMARD: electricity and prices"] --> P["Python: collect readings"]
     W["Open-Meteo: weather"] --> P
     P --> R[("PostgreSQL: original records")]
-    R --> D["dbt: align times and units"]
-    D --> Q{"Quality checks pass?"}
-    Q -->|Yes| H[("Hourly tables")]
-    Q -->|No| F["Stop publication and report the error"]
-    H --> G["Grafana: compare trends"]
+    R --> Q{"Raw checks pass?"}
+    Q -->|Yes| D["dbt: align times and units"]
+    Q -->|No| F["Fail the run"]
+    D --> H[("Hourly tables")]
+    H --> T["dbt: test models"]
+    T -->|Failure| F
+    H --> G["Grafana: read hourly results"]
 ```
 
 | Component | Purpose in the design |
@@ -253,6 +282,24 @@ python -B -m unittest discover -s tests -v
 Expect three checks and `OK`. They verify the electricity timestamps and values, the solar total and negative price, and the weather measurements used above. A failure identifies which part of the example disagrees with the stored files. These checks cover the sample files only.
 
 [Source guide, field definitions and live requests](docs/phase-1/README.md) · [Sample files](docs/phase-1/samples/) · [Test code](tests/test_phase1_samples.py)
+
+## Versioning and releases
+
+[GitHub Releases](https://github.com/alilotfi23/WattFlow/releases) contains the version tags and generated notes. The [release job](.github/workflows/ci.yml) runs on `main` after both CI jobs succeed. [semantic-release](.releaserc.json) reads the commits since the previous tag. For squash merges, put the intended change type in the final commit title.
+
+| Commit example | Version change from v1.2.3 |
+| --- | --- |
+| `fix: correct a delivery timestamp` | Patch → v1.2.4 |
+| `feat: add offshore wind metrics` | Minor → v1.3.0 |
+| `feat(api)!: rename the delivery key` | Major → v2.0.0 |
+
+A `BREAKING CHANGE:` footer also marks a major change. The largest applicable change wins. Documentation-only commits such as `docs: explain units` leave the version unchanged. The tag and GitHub release are the version record for the whole application.
+
+## Future improvements
+
+- Compare seasons and weekdays over a full year. Recalculate solar correlations for daylight hours to isolate the shared day–night cycle.
+- Weight weather observations by installed capacity and include offshore locations to improve the wind estimate.
+- Compare archived forecasts available before the auction with actual weather to study the role of forecast errors in price formation.
 
 ## Sources and reuse
 

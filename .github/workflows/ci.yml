@@ -8,10 +8,10 @@ on:
 permissions:
   contents: read
 
-# Stop superseded builds on the same branch without cancelling unrelated PRs.
+# Let a main-branch release finish writing its tag and release notes together.
 concurrency:
   group: wattflow-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
@@ -89,6 +89,8 @@ jobs:
       - name: Run every dashboard query through Grafana
         run: |
           python scripts/check_dashboard.py
+          # Use the same read-only role and UTC window as the published findings.
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U grafana_reader -d wattflow < sql/reference_week.sql
       - name: Inspect failures without dumping environment variables
         if: failure()
         run: |
@@ -97,3 +99,28 @@ jobs:
       - name: Remove disposable CI containers
         if: always()
         run: docker compose down -v
+
+  release:
+    # Never publish PRs, untested commits or tag pushes.
+    needs: [checks, stack]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # semantic-release needs all tags and commits since the last version.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Install release tooling
+        run: npm install --no-save --ignore-scripts --package-lock=false --no-audit --no-fund semantic-release@26.0.3 conventional-changelog-conventionalcommits@10.4.3
+      - name: Publish the next GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./node_modules/.bin/semantic-release

@@ -6,6 +6,31 @@
 
 Stellen Sie sich einen sonnigen Samstag vor. In ganz Deutschland liefern Solaranlagen Strom, während viele Fabriken weniger Strom verbrauchen als an einem Werktag. Was passiert dann mit dem Strompreis? WattFlow ordnet Wetter, Stromerzeugung, Verbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse an. So lässt sich diese Frage Stunde für Stunde untersuchen.
 
+## Was die Beispielwoche zeigt
+
+Vom **10. bis 16. Juni 2024 nach UTC** erzeugte Deutschland **4.406 GWh** Strom aus Wind und Sonne. Der Day-Ahead-Preis für Deutschland–Luxemburg lag im Mittel bei **63,94 €/MWh** und war in **20 von 168 Stunden** negativ. In Stunden mit höherer Wind- und Solarstromerzeugung waren die Preise tendenziell niedriger.
+
+Die Tabelle vergleicht Werte derselben Lieferstunde. Eine Pearson-Korrelation nahe +1 bedeutet, dass beide Größen meist gemeinsam steigen. Nahe −1 bewegen sie sich meist in entgegengesetzte Richtungen. Ein Wert nahe null weist auf einen schwachen linearen Zusammenhang hin.
+
+| Stundenvergleich | Korrelation |
+| --- | ---: |
+| Sonneneinstrahlung und Solarstrom | +0,974 |
+| Windgeschwindigkeit und Windstrom an Land | +0,602 |
+| Temperatur und Netzlast | +0,178 |
+| Sonneneinstrahlung und Preis | −0,395 |
+| Windgeschwindigkeit und Preis | −0,515 |
+| Temperatur und Preis | −0,305 |
+| Gesamterzeugung aus Wind und Sonne und Preis | −0,649 |
+
+Der Tagesrhythmus erklärt einen Teil des starken Zusammenhangs mit der Sonneneinstrahlung. Nachts gehen sowohl die Einstrahlung als auch die Solarstromerzeugung gegen null. Eine einzelne Juniwoche erlaubt keine Aussage über den Winterverbrauch oder die genaue Preiswirkung einer Windänderung. Hamburg, Berlin und München gehen gleich gewichtet in die Wetterwerte ein. Die landesweite Stromerzeugung hängt von den Standorten der Anlagen ab.
+
+Nach dem Start von Compose können Sie die Tabelle mit der [Referenzabfrage](sql/reference_week.sql) nachrechnen. Die Datumsgrenzen bleiben auch nach weiteren Airflow-Importen gleich. Datenanbieter können historische Werte nachträglich korrigieren.
+
+```sh
+docker compose cp sql/reference_week.sql postgres:/tmp/reference_week.sql
+docker compose exec -T postgres psql -U grafana_reader -d wattflow -f /tmp/reference_week.sql
+```
+
 ## Schnellstart mit Docker Compose
 
 Installieren Sie Git, Python ab 3.11 und Docker mit dem Compose-Plugin ab Version 2. Verwenden Sie Linux-Container. Beim ersten Start werden Images und eine Woche echter öffentlicher Daten geladen. Halten Sie die lokalen Ports 3000 und 8080 frei.
@@ -68,14 +93,18 @@ Eine Datenpipeline ist eine wiederholbare Abfolge von Arbeitsschritten. Stellen 
 
 ```mermaid
 flowchart TD
+    A["Airflow · täglicher Lauf oder Nachladen"] --> P
+    B["Compose · Beispielwoche"] --> P
     S["SMARD: Strom und Preise"] --> P["Python: Daten abrufen"]
     W["Open-Meteo: Wetter"] --> P
     P --> R[("PostgreSQL: Originaldaten")]
-    R --> D["dbt: Zeiten und Einheiten vereinheitlichen"]
-    D --> Q{"Qualitätsprüfung bestanden?"}
-    Q -->|Ja| H[("Stundentabellen")]
-    Q -->|Nein| F["Veröffentlichung stoppen und Fehler melden"]
-    H --> G["Grafana: Verläufe vergleichen"]
+    R --> Q{"Rohdatenprüfung bestanden?"}
+    Q -->|Ja| D["dbt: Zeiten und Einheiten vereinheitlichen"]
+    Q -->|Nein| F["Lauf als fehlgeschlagen melden"]
+    D --> H[("Stundentabellen")]
+    H --> T["dbt: Modelle prüfen"]
+    T -->|Fehler| F
+    H --> G["Grafana: Stundenwerte lesen"]
 ```
 
 | Baustein | Aufgabe im Gesamtkonzept |
@@ -253,6 +282,24 @@ python -B -m unittest discover -s tests -v
 Erwarten Sie drei Prüfungen und die Meldung `OK`. Geprüft werden Zeitstempel und Stromwerte, die Solarstromsumme und der negative Preis sowie die Wetterwerte aus dem Beispiel. Eine Fehlermeldung zeigt, welcher Teil des Beispiels von den gespeicherten Dateien abweicht. Die Prüfungen beziehen sich auf die Beispieldaten.
 
 [Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
+
+## Versionierung und Veröffentlichungen
+
+Unter [GitHub Releases](https://github.com/alilotfi23/WattFlow/releases) stehen die Versions-Tags und automatisch erzeugten Hinweise. Der [Release-Job](.github/workflows/ci.yml) läuft auf `main`, sobald beide CI-Jobs erfolgreich sind. [semantic-release](.releaserc.json) wertet die Commits seit dem letzten Tag aus. Beim Zusammenfassen von Commits zählt der endgültige Commit-Titel.
+
+| Commit-Beispiel | Versionswechsel ausgehend von v1.2.3 |
+| --- | --- |
+| `fix: correct a delivery timestamp` | Patch → v1.2.4 |
+| `feat: add offshore wind metrics` | Minor → v1.3.0 |
+| `feat(api)!: rename the delivery key` | Major → v2.0.0 |
+
+Auch ein Absatz mit `BREAKING CHANGE:` am Ende der Commit-Nachricht kennzeichnet eine inkompatible Änderung. Die größte zutreffende Änderung bestimmt den Versionssprung. Reine Dokumentationsänderungen wie `docs: explain units` lassen die Version unverändert. Tag und GitHub Release dokumentieren die Version der gesamten Anwendung.
+
+## Mögliche Erweiterungen
+
+- Jahreszeiten und Wochentage über ein ganzes Jahr vergleichen. Die Korrelation für Solarstrom auf Tageslichtstunden beschränken, um den gemeinsamen Tag-Nacht-Rhythmus zu berücksichtigen.
+- Wetterwerte mit der installierten Leistung gewichten und Standorte auf See ergänzen, um die Windschätzung zu verbessern.
+- Vor der Auktion verfügbare Wetterprognosen mit dem tatsächlichen Wetter vergleichen, um den Zusammenhang zwischen Prognosefehlern und Preisbildung zu untersuchen.
 
 ## Quellen und Nutzung
 
