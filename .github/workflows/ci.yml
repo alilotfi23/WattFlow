@@ -1,0 +1,77 @@
+name: WattFlow CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Stop superseded builds on the same branch without cancelling unrelated PRs.
+concurrency:
+  group: wattflow-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install data and test dependencies
+        run: python -m pip install -r requirements-dev.txt -r requirements-dbt.txt
+      - name: Lint and run offline tests
+        run: |
+          ruff check wattflow dags tests scripts
+          python -m pytest -q
+      - name: Validate Compose and initialize an isolated test database
+        run: |
+          python scripts/setup_env.py
+          docker compose config --quiet
+          docker compose up -d --wait postgres
+      - name: Compile dbt against PostgreSQL
+        run: |
+          # Run inside the same Docker network. No database port is published on the host.
+          docker compose build bootstrap
+          docker compose run --rm --no-deps bootstrap /opt/data/bin/dbt parse --project-dir dbt --profiles-dir dbt
+          docker compose run --rm --no-deps bootstrap /opt/data/bin/dbt compile --project-dir dbt --profiles-dir dbt
+      - name: Remove disposable CI containers
+        if: always()
+        run: docker compose down -v
+
+  # Exercise public APIs and the real dashboard on pushes and explicit runs.
+  stack:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start the reference week, scheduler and dashboards
+        run: |
+          python scripts/setup_env.py
+          docker compose up --build --wait --wait-timeout 600
+      - name: Check Airflow and run every dashboard query
+        run: |
+          docker compose exec -T airflow airflow dags list | grep -F wattflow_daily
+          python scripts/check_dashboard.py
+      - name: Inspect failures without dumping environment variables
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 60 bootstrap
+      - name: Remove disposable CI containers
+        if: always()
+        run: docker compose down -v

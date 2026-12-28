@@ -1,0 +1,83 @@
+name: wattflow
+
+# Both data commands point to the same database. Only the loader role can write marts.
+x-data-env: &data-env
+  DATABASE_URL: postgresql://wattflow:${WATTFLOW_PASSWORD:?Run scripts/setup_env.py}@postgres:5432/wattflow
+  PGHOST: postgres
+  PGUSER: wattflow
+  PGDATABASE: wattflow
+  DBT_ENV_SECRET_PGPASSWORD: ${WATTFLOW_PASSWORD:?Run scripts/setup_env.py}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wattflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup_env.py}
+      WATTFLOW_PASSWORD: ${WATTFLOW_PASSWORD:?Run scripts/setup_env.py}
+      READER_PASSWORD: ${READER_PASSWORD:?Run scripts/setup_env.py}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/10-wattflow.sql:ro
+    healthcheck:
+      # TCP is available only after the initialization server has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "wattflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  bootstrap:
+    build:
+      context: .
+      target: pipeline
+    environment: *data-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow:
+    build:
+      context: .
+      target: scheduler
+    environment: *data-env
+    init: true
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - airflow_data:/opt/airflow
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,json; r=json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/v2/monitor/health')); assert r['scheduler']['status']=='healthy'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  grafana:
+    image: grafana/grafana:12.4.18
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run scripts/setup_env.py}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/wattflow.json
+      READER_PASSWORD: ${READER_PASSWORD:?Run scripts/setup_env.py}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  pg_data:
+  airflow_data:
+  grafana_data:

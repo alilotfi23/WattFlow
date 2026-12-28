@@ -1,0 +1,19 @@
+# Only application inputs should reach the Docker builder.
+**
+!requirements*.txt
+!wattflow/
+!wattflow/*.py
+!sql/
+!sql/*.sql
+!dbt/
+!dbt/*.yml
+!dbt/models/**
+!dbt/tests/**
+!dbt/analyses/**
+!dags/
+!dags/*.py
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+**/__pycache__/
