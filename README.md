@@ -6,7 +6,11 @@
 
 WattFlow puts Germany’s weather, wind and solar power, electricity use and wholesale prices on the same clock. Pick any hour on the dashboard and you can see how much electricity the country produced from wind and sunshine, how much it used and what buyers paid for delivery that hour.
 
-[How it works](#where-the-numbers-come-from) · [Start the dashboard](#start-the-dashboard) · [Weekly findings](#what-the-week-shows) · [Project structure](#project-structure) · [Technical guide](#technical-guide)
+[How it works](#where-the-numbers-come-from) · [Start the dashboard](#start-the-dashboard) · [Airflow](#what-runs-automatically) · [Weekly findings](#what-the-week-shows) · [Project structure](#project-structure) · [Technical guide](#technical-guide)
+
+[![Grafana dashboard showing German wind and solar generation, electricity prices, weather and demand for 10–16 June 2024](docs/images/grafana.png)](docs/images/grafana.png)
+
+**Grafana · 10–16 June 2024.** In the first wide chart, find Saturday (`06/15`). Around noon, the green line (wind and solar generation, left scale) is near its peak while the purple line (price, right scale) dips below zero. Noon UTC on the chart was 14:00 in Germany. Click the image to enlarge it.
 
 ## Three hours on the same Saturday
 
@@ -186,6 +190,10 @@ flowchart TD
     style F fill:#ffe4e6,stroke:#be123c,color:#881337
 ```
 
+[![Airflow graph of the successful wattflow_daily run, from choosing the dates to building the reporting tables](docs/images/airflow.png)](docs/images/airflow.png)
+
+**Airflow · Inside a successful run.** The four green checks show that all four tasks succeeded. The extra lines from `resolve_window` carry the same dates to each task. The panel on the right shows when `ci_week` ran. Under **Conf**, you can see which days it processed, starting on 10 June and stopping just before 17 June.
+
 If a download fails, Airflow can retry the import twice. If a quarter-hour is missing, the source check stops the run before the tables are rebuilt. A later model check can fail after individual tables have changed. Check the run result before relying on a new report.
 
 <details>
@@ -240,8 +248,9 @@ WattFlow/
 │   ├── dashboards/wattflow.json  Defines the charts and their queries
 │   └── provisioning/             Connects Grafana to PostgreSQL and loads the dashboard
 ├── tests/                        Tests Python code and selected database results
-├── docs/phase-1/
-│   └── samples/                  Real examples from both data sources
+├── docs/
+│   ├── images/                   Grafana and Airflow screenshots for both guides
+│   └── phase-1/samples/          Real examples from both data sources
 ├── .github/workflows/ci.yml      Runs automated checks and publishes releases
 └── .releaserc.json               Sets the rules for version numbers
 ```

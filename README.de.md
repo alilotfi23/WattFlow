@@ -6,7 +6,11 @@
 
 WattFlow zeigt Wetter, Wind- und Solarstrom, Stromverbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse. Wählen Sie eine Stunde aus. Dann sehen Sie, wie viel Strom Deutschland aus Wind und Sonne erzeugte, wie viel Strom das Land insgesamt verbrauchte und welchen Preis Käufer für die Lieferung in dieser Stunde zahlten.
 
-[Funktionsweise](#woher-die-zahlen-kommen) · [Dashboard starten](#dashboard-starten) · [Wochenergebnisse](#was-die-woche-zeigt) · [Projektstruktur](#projektstruktur) · [Technik](#technische-anleitung)
+[Funktionsweise](#woher-die-zahlen-kommen) · [Dashboard starten](#dashboard-starten) · [Airflow](#was-automatisch-abläuft) · [Wochenergebnisse](#was-die-woche-zeigt) · [Projektstruktur](#projektstruktur) · [Technik](#technische-anleitung)
+
+[![Grafana-Dashboard mit Wind- und Solarstrom, Strompreisen, Wetter und Stromverbrauch in Deutschland vom 10. bis 16. Juni 2024](docs/images/grafana.png)](docs/images/grafana.png)
+
+**Grafana · 10.–16. Juni 2024.** Suchen Sie im ersten breiten Diagramm den Samstag (`06/15`). Gegen Mittag erreicht die grüne Linie (Wind- und Solarstrom, linke Skala) fast ihren Höchststand. Gleichzeitig fällt die violette Linie (Strompreis, rechte Skala) unter null. 12 Uhr UTC im Diagramm entsprach an diesem Tag 14 Uhr in Deutschland. Ein Klick vergrößert das Bild.
 
 ## Drei Stunden am selben Samstag
 
@@ -186,6 +190,10 @@ flowchart TD
     style F fill:#ffe4e6,stroke:#be123c,color:#881337
 ```
 
+[![Airflow zeigt den erfolgreichen Lauf von wattflow_daily von der Wahl des Zeitraums bis zum Aufbau der Berichtstabellen](docs/images/airflow.png)](docs/images/airflow.png)
+
+**Airflow · Ein erfolgreicher Durchlauf.** Die vier grünen Häkchen zeigen, dass alle vier Aufgaben erfolgreich waren. Die zusätzlichen Linien von `resolve_window` zeigen, dass jede Aufgabe denselben Zeitraum erhält. Rechts sehen Sie, wann `ci_week` ausgeführt wurde. Unter **Conf** steht, welche Tage verarbeitet wurden. Der Zeitraum beginnt am 10. Juni und endet unmittelbar vor dem 17. Juni.
+
 Bei einem fehlgeschlagenen Abruf kann Airflow den Import zweimal wiederholen. Fehlt eine Viertelstunde, stoppt die Quellenprüfung den Lauf vor dem Neuaufbau der Tabellen. Eine spätere Modellprüfung kann fehlschlagen, nachdem einzelne Tabellen bereits aktualisiert wurden. Prüfen Sie deshalb das Ergebnis des Laufs, bevor Sie einen neuen Bericht verwenden.
 
 <details>
@@ -240,8 +248,9 @@ WattFlow/
 │   ├── dashboards/wattflow.json  Definiert Diagramme und Abfragen
 │   └── provisioning/             Verbindet Grafana mit PostgreSQL und lädt das Dashboard
 ├── tests/                        Prüft Python-Code und ausgewählte Datenbankergebnisse
-├── docs/phase-1/
-│   └── samples/                  Echte Beispiele aus beiden Datenquellen
+├── docs/
+│   ├── images/                   Grafana- und Airflow-Screenshots für beide Anleitungen
+│   └── phase-1/samples/          Echte Beispiele aus beiden Datenquellen
 ├── .github/workflows/ci.yml      Prüft Änderungen und veröffentlicht Versionen
 └── .releaserc.json               Legt die Regeln für Versionsnummern fest
 ```
