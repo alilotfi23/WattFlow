@@ -2,13 +2,97 @@
 
 # WattFlow
 
-**Wie hängen Wind, Sonneneinstrahlung und Temperatur mit der Erzeugung von Strom aus erneuerbaren Energien und den Strompreisen in Deutschland zusammen?**
+**Wie kann der Strompreis unter null fallen?**
 
-Stellen Sie sich einen sonnigen Samstag vor. In ganz Deutschland liefern Solaranlagen Strom, während viele Fabriken weniger Strom verbrauchen als an einem Werktag. Was passiert dann mit dem Strompreis? WattFlow ordnet Wetter, Stromerzeugung, Verbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse an. So lässt sich diese Frage Stunde für Stunde untersuchen.
+WattFlow zeigt Wetter, Wind- und Solarstrom, Stromverbrauch und Großhandelspreise auf einer gemeinsamen Zeitachse. Wählen Sie eine Stunde aus. Dann sehen Sie, wie viel Strom Deutschland aus Wind und Sonne erzeugte, wie viel Strom das Land insgesamt verbrauchte und welchen Preis Käufer für die Lieferung in dieser Stunde zahlten.
 
-## Was die Beispielwoche zeigt
+[Funktionsweise](#woher-die-zahlen-kommen) · [Dashboard starten](#dashboard-starten) · [Wochenergebnisse](#was-die-woche-zeigt) · [Technik](#technische-anleitung)
 
-Vom **10. bis 16. Juni 2024 nach UTC** erzeugte Deutschland **4.406 GWh** Strom aus Wind und Sonne. Der Day-Ahead-Preis für Deutschland–Luxemburg lag im Mittel bei **63,94 €/MWh** und war in **20 von 168 Stunden** negativ. In Stunden mit höherer Wind- und Solarstromerzeugung waren die Preise tendenziell niedriger.
+## Drei Stunden am selben Samstag
+
+Am **15. Juni 2024** lag der Preis für die Lieferung am Nachmittag unter null. Am späten Abend war er wieder positiv. Hier sind drei Stunden desselben Tages in deutscher Ortszeit.
+
+| Deutsche Ortszeit | Strom aus Wind und Sonne | Großhandelspreis je MWh |
+| --- | ---: | ---: |
+| 02:00–03:00 | 19.462,75 MWh | 29,97 € |
+| **14:00–15:00** | **45.564,75 MWh** | **−80,01 €** |
+| 22:00–23:00 | 17.012,00 MWh | 64,30 € |
+
+**Was bedeutet ein negativer Preis?** Strom wird im Voraus gehandelt. Bei der Day-Ahead-Auktion vereinbaren Käufer und Verkäufer heute die Preise für morgen. Bei −80,01 € zahlte der Verkäufer dem Käufer 80,01 € für die Abnahme einer Megawattstunde (MWh) in dieser Stunde. Eine MWh entspricht 1.000 Kilowattstunden, der Einheit auf Ihrer Stromrechnung. Für Ihre eigene Rechnung gilt Ihr Vertrag.
+
+Am Nachmittag lieferten Wind und Sonne in einer Stunde mehr als doppelt so viel Strom wie am späten Abend. Wie häufig gingen hohe Erzeugung und niedrige Preise zusammen? Dafür können Sie alle 168 Stunden der Woche vergleichen. Auch die Nachfrage, andere Kraftwerke und die Wettervorhersage zum Zeitpunkt der Auktion spielen eine Rolle.
+
+## Woher die Zahlen kommen
+
+**SMARD** liefert Zahlen zur Stromerzeugung und zum Verbrauch in Deutschland sowie den vereinbarten Preis je Lieferzeitraum im Marktgebiet Deutschland–Luxemburg. **Open-Meteo** liefert Wetterdaten aus dem Modell ERA5. Drei Punkte bei Hamburg, Berlin und München stehen für den Norden, Osten und Süden.
+
+Python ruft beide Datenreihen ab. PostgreSQL speichert sie in zwei Tabellen derselben Datenbank. Das Programm dbt ordnet die Werte beider Quellen nach Stunden. Grafana zeichnet die Diagramme aus der gemeinsamen Tabelle.
+
+**Wie passen die Uhrzeiten zusammen?** Beide Quellen erhalten eine gemeinsame Zeitbasis, die Weltzeit UTC. Sie kennt keine Sommerzeit. Am 15. Juni war Berlin zwei Stunden voraus. 14 Uhr in der ersten Tabelle und 12 Uhr UTC in der Rechnung unten bezeichnen also denselben Zeitpunkt.
+
+```mermaid
+flowchart TB
+    S["SMARD<br/>Strom und Preise"] -->|Python| E[("PostgreSQL<br/>Stromdaten")]
+    W["Open-Meteo<br/>Wetter an drei Orten"] -->|Python| M[("PostgreSQL<br/>Wetterdaten")]
+    E --> A["dbt · Strommenge und<br/>Preis je Stunde"]
+    M --> B["dbt · Mittelwerte<br/>der drei Orte je Stunde"]
+    A --> J["UTC-Stunde abgleichen<br/>Eine Zeile je Stunde"]
+    B --> J
+    J --> G["Grafana<br/>Kurven vergleichen"]
+    classDef source fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef result fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class S,W source
+    class J,G result
+```
+
+**Warum zuerst die Ortswerte mitteln?** Stellen Sie sich eine Tabelle mit einer Zeile pro Stadt vor. Wenn in jeder Zeile die gesamte deutsche Stromerzeugung steht, ergibt die Spaltensumme das Dreifache. WattFlow bildet zuerst für jede Wettergröße den Mittelwert der drei Orte und trägt die deutsche Strommenge nur einmal ein.
+
+### Wie entstehen die 45.564,75 MWh?
+
+Nehmen wir die Nachmittagsstunde aus der ersten Tabelle. SMARD liefert für diese Stunde vier einzelne Solarstrommengen. Addiert ergeben sie den Solarstrom der ganzen Stunde.
+
+| Zeit in UTC | Solarstrom in Deutschland |
+| --- | ---: |
+| 12:00–12:15 | 8.003,00 MWh |
+| 12:15–12:30 | 7.933,50 MWh |
+| 12:30–12:45 | 7.867,00 MWh |
+| 12:45–13:00 | 7.717,75 MWh |
+| **Ganze Stunde** | **31.521,25 MWh** |
+
+Dazu kommen **12.282,25 MWh** [Windstrom an Land](docs/phase-1/samples/smard-4067.json) und **1.761,25 MWh** [Windstrom auf See](docs/phase-1/samples/smard-1225.json). Zusammen mit dem Solarstrom ergibt das **45.564,75 MWh**. Der Preis für diese Lieferstunde war bereits je Megawattstunde angegeben.
+
+Beim Wetter bilden wir einen Mittelwert. Die Sonneneinstrahlung wird in Watt pro Quadratmeter (W/m²) angegeben. Aus den drei Ortswerten ergibt sich **(583 + 599 + 321) ÷ 3 = 501 W/m²**.
+
+| Ort | Lufttemperatur um 12 Uhr UTC | Wind um 12 Uhr UTC | Mittlere Sonneneinstrahlung von 12 bis 13 Uhr UTC |
+| --- | ---: | ---: | ---: |
+| Hamburg | 16,3 °C | 23,2 km/h | 583 W/m² |
+| Berlin | 19,6 °C | 21,1 km/h | 599 W/m² |
+| München | 17,3 °C | 15,8 km/h | 321 W/m² |
+
+**Warum brauchen wir zwei Zeitangaben für das Wetter?** Temperatur und Wind sind Momentwerte. Dafür verwenden wir den Stundenbeginn. Die Sonneneinstrahlung ist ein Mittelwert über die vorangegangene Stunde. Der Eintrag um 13 Uhr beschreibt also den Zeitraum von 12 bis 13 Uhr. Wer für Hamburg den Wert um 12 Uhr abliest, erhält 708 W/m² statt der passenden 583 W/m².
+
+<details>
+<summary>Originaldateien im Browser prüfen</summary>
+
+Ein Browser genügt. Die Dateien verwenden das Textformat **JSON**. Darin stehen unter einem Namen einzelne Werte oder Listen in eckigen Klammern. Dezimalzahlen verwenden in diesen Dateien einen Punkt.
+
+1. Öffnen Sie die [Datei zur Solarstromerzeugung](docs/phase-1/samples/smard-4068.json) und suchen Sie nach `1718452800000`. Diese Zahl gibt den Stundenbeginn in Millisekunden seit dem 1. Januar 1970 um 0 Uhr UTC an. Jedes Zahlenpaar unter `series` enthält die Anfangszeit und die erzeugte Energie der folgenden 15 Minuten.
+2. Addieren Sie den Wert dieses Zahlenpaars und die drei folgenden Werte. Zusammen ergeben sie für 60 Minuten 31.521,25 MWh.
+3. Suchen Sie in der [Preisdatei](docs/phase-1/samples/smard-4169.json) nach demselben Zeitstempel. Der Wert daneben gilt bereits für die ganze Stunde.
+4. Öffnen Sie die [Wetterdatei](docs/phase-1/samples/open-meteo.json). Die drei Gruppen stehen der Reihe nach für Hamburg, Berlin und München. Jede Liste unter `hourly` entspricht einer Tabellenspalte. Einträge an derselben Position gehören zum selben Zeitpunkt.
+
+[Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
+
+</details>
+
+## Was die Woche zeigt
+
+Vom **10. bis 16. Juni 2024 nach UTC** erzeugte Deutschland **4.406 Gigawattstunden** (GWh, je 1.000 MWh) Strom aus Wind und Sonne. Der Day-Ahead-Preis für Deutschland–Luxemburg lag im Mittel bei **63,94 €/MWh** und war in **20 von 168 Stunden** negativ. In Stunden mit höherer Wind- und Solarstromerzeugung waren die Preise tendenziell niedriger.
+
+Mehr Sonne ging meist mit mehr Solarstrom einher. Auch die Windgeschwindigkeit an Land und die Windstromerzeugung hingen zusammen, allerdings weniger eng. Zwischen Temperatur und Stromverbrauch war der Zusammenhang schwach. Die Werte beschreiben eine einzelne Woche. Zum Zeitpunkt der Auktion stand das tatsächliche Wetter noch nicht fest.
+
+<details>
+<summary>Alle sieben Korrelationen anzeigen und nachrechnen</summary>
 
 Die Tabelle vergleicht Werte derselben Lieferstunde. Eine Pearson-Korrelation nahe +1 bedeutet, dass beide Größen meist gemeinsam steigen. Nahe −1 bewegen sie sich meist in entgegengesetzte Richtungen. Ein Wert nahe null weist auf einen schwachen linearen Zusammenhang hin.
 
@@ -20,7 +104,7 @@ Die Tabelle vergleicht Werte derselben Lieferstunde. Eine Pearson-Korrelation na
 | Sonneneinstrahlung und Preis | −0,395 |
 | Windgeschwindigkeit und Preis | −0,515 |
 | Temperatur und Preis | −0,305 |
-| Gesamterzeugung aus Wind und Sonne und Preis | −0,649 |
+| Preis und gesamte Wind- und Solarstromerzeugung | −0,649 |
 
 Der Tagesrhythmus erklärt einen Teil des starken Zusammenhangs mit der Sonneneinstrahlung. Nachts gehen sowohl die Einstrahlung als auch die Solarstromerzeugung gegen null. Eine einzelne Juniwoche erlaubt keine Aussage über den Winterverbrauch oder die genaue Preiswirkung einer Windänderung. Hamburg, Berlin und München gehen gleich gewichtet in die Wetterwerte ein. Die landesweite Stromerzeugung hängt von den Standorten der Anlagen ab.
 
@@ -31,81 +115,99 @@ docker compose cp sql/reference_week.sql postgres:/tmp/reference_week.sql
 docker compose exec -T postgres psql -U grafana_reader -d wattflow -f /tmp/reference_week.sql
 ```
 
-## Schnellstart mit Docker Compose
+</details>
 
-Installieren Sie Git, Python ab 3.11 und Docker mit dem Compose-Plugin ab Version 2. Verwenden Sie Linux-Container. Beim ersten Start werden Images und eine Woche echter öffentlicher Daten geladen. Halten Sie die lokalen Ports 3000 und 8080 frei.
+## Dashboard starten
+
+Alle Beispiele auf dieser Seite lassen sich ohne Installation nachvollziehen. Für die interaktiven Diagramme brauchen Sie einen Computer mit Internetzugang und drei Programme.
+
+| Programm | Aufgabe | Prüfung im Terminal |
+| --- | --- | --- |
+| [Git](https://git-scm.com/downloads) | Kopiert das Projekt auf Ihren Computer | `git --version` |
+| [Python](https://www.python.org/downloads/) ab 3.11 | Erstellt lokale Passwörter | `python --version` |
+| [Docker Compose](https://docs.docker.com/compose/install/) ab v2 | Startet Datenbank, Zeitplanung und Diagramme gemeinsam | `docker compose version` |
+
+### 1. Projekt herunterladen
+
+Starten Sie Docker mit Linux-Containern. Öffnen Sie unter Windows PowerShell, unter macOS oder Linux das Terminal. Führen Sie die Zeilen einzeln aus. Die erste lädt WattFlow herunter. Die zweite wechselt in den neuen Ordner, in dem Sie alle weiteren Befehle ausführen.
 
 ```sh
 git clone https://github.com/alilotfi23/WattFlow.git
 cd WattFlow
+```
+
+### 2. Passwörter erstellen und Dienste starten
+
+```sh
 python scripts/setup_env.py
 docker compose up --build --wait --wait-timeout 600
 ```
 
-Das [Einrichtungsskript](scripts/setup_env.py) erzeugt zufällige Passwörter in der lokalen Datei `.env` und behält eine vorhandene Datei bei. Bewahren Sie die Datei mit den Datenvolumes auf. Eine Änderung in der Datei allein aktualisiert kein Passwort in einer bereits initialisierten Datenbank.
+Falls Python bei Ihnen über `python3` oder `py` startet, ersetzen Sie `python` im ersten Befehl entsprechend. Das [Einrichtungsskript](scripts/setup_env.py) erstellt im Projektordner eine private Datei namens `.env`. Bewahren Sie sie für spätere Starts auf. Docker lädt dann die Programme und die Daten vom 10. bis 16. Juni 2024 und prüft die Berechnungen. Der erste Start kann mehrere Minuten dauern.
 
-1. Öffnen Sie [WattFlow in Grafana](http://127.0.0.1:3000/d/wattflow). Melden Sie sich als `admin` mit `GRAFANA_PASSWORD` aus `.env` an. Das Dashboard zeigt zunächst den 10. bis 16. Juni 2024 in UTC. Drei Kennzahlen zeigen Energie, Durchschnittspreis und Stunden mit negativen Preisen. Vier Diagramme vergleichen Erzeugung und Preise, Einstrahlung und Solarstrom, Wind und Windstrom an Land sowie Temperatur und Verbrauch. Wählen Sie über den Zeitraum eine andere geladene Woche aus.
-2. Öffnen Sie [Airflow](http://127.0.0.1:8080) und prüfen Sie `wattflow_daily`. Lesen Sie die lokalen Zugangsdaten vertraulich mit `docker compose exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated` aus. Die Zeitplanung läuft unabhängig vom ersten Import. Der Container `bootstrap` endet nach erfolgreichem Import und Prüfung mit Code 0.
-3. Prüfen Sie alle sieben Panels mit `python scripts/check_dashboard.py`. Bei Startproblemen helfen `docker compose ps -a` und `docker compose logs bootstrap`. Wiederholen Sie nach der Korrektur den Startbefehl. Mit `docker compose down` beenden Sie die Dienste und behalten die benannten Volumes.
+### 3. Den negativen Preis finden
 
-[Compose](docker-compose.yml) betreibt PostgreSQL im internen Netzwerk. Grafana liest das Analyseschema mit einer eigenen Rolle. Airflow läuft lokal im Standalone-Modus mit einem eigenen Volume für Metadaten. Der [CI-Workflow](.github/workflows/ci.yml) prüft Python und dbt bei Pull Requests und startet bei Pushes zusätzlich den gesamten Aufbau. Die [Dashboard-Definition](grafana/dashboards/wattflow.json) wird automatisch eingelesen. Die folgenden Einzelanleitungen dienen dem direkten Betrieb einzelner Komponenten.
+1. Öffnen Sie [Grafana](http://127.0.0.1:3000/d/wattflow) auf demselben Computer. Der Benutzername lautet `admin`. Öffnen Sie `.env` in einem Texteditor und kopieren Sie nur den Wert hinter `GRAFANA_PASSWORD=` als Passwort.
+2. Die obere Reihe zeigt die Strommenge aus Wind und Sonne, den Durchschnittspreis und die Zahl der Stunden mit negativem Preis. In der Beispielwoche sind es **20 Stunden**.
+3. Bewegen Sie im Diagramm **Renewable generation and market price** die Maus auf den **15. Juni um 12:00 UTC**. Sie sehen die Tabellenzeile für 14 Uhr. Links steht die Strommenge, rechts der Preis. Erwarten Sie etwa **45,56 GWh** und **−80,01 €/MWh**.
+4. Vergleichen Sie dieselbe Stunde in den drei unteren Diagrammen. Sie zeigen Sonneneinstrahlung und Solarstrom, Windgeschwindigkeit und Windstrom an Land sowie Temperatur und Verbrauch. Über die Datumsauswahl können Sie weitere geladene Wochen ansehen.
 
-## Eine Stunde in Deutschland
+### Stoppen und neu starten
 
-Am **15. Juni 2024 zwischen 14 und 15 Uhr deutscher Sommerzeit** (12 bis 13 Uhr UTC) erzeugten Solaranlagen in Deutschland **31.521,25 Megawattstunden** Strom. Für dieselbe Lieferstunde lag der Day-Ahead-Preis in der Gebotszone Deutschland–Luxemburg bei **−80,01 Euro je Megawattstunde**.
+Mit `docker compose down` stoppen Sie die Dienste. Docker behält die Datenbank in benannten Speicherbereichen. Führen Sie beim nächsten Mal im WattFlow-Ordner erneut `docker compose up --build --wait --wait-timeout 600` aus. Eine erneut geladene Stunde wird nur einmal gezählt.
 
-- Eine **Megawattstunde (MWh)** ist eine Energiemenge. Eine Maschine, die eine Stunde lang ein Megawatt Leistung aufnimmt, verbraucht eine Megawattstunde. Das entspricht 1.000 Kilowattstunden.
-- Den **Day-Ahead-Preis** vereinbaren die Marktteilnehmer am Vortag der Lieferung. Bei einem negativen Großhandelspreis bezahlen Verkäufer die Käufer dafür, dass sie den Strom abnehmen. Was Haushalte zahlen, hängt von ihrem Vertrag ab.
-- **UTC** ist eine gemeinsame Weltzeit ohne Sommerzeitumstellung. In Berlin war es an diesem Tag zwei Stunden später als nach UTC.
+<details>
+<summary>Was tun, wenn die Seite leer bleibt oder der Start abbricht?</summary>
 
-Das Wetter unterschied sich von Ort zu Ort. Die folgenden Schätzwerte stammen aus dem Wettermodell ERA5 und wurden über Open-Meteo abgerufen.
+| Problem | Prüfschritt |
+| --- | --- |
+| Docker verbindet sich nicht | Starten Sie Docker und warten Sie, bis `docker info` einen Server anzeigt. |
+| Ein Port ist belegt | Prüfen Sie, welches Programm 3000 oder 8080 verwendet. |
+| Der erste Import bricht ab | Prüfen Sie `docker compose ps -a`. Für den einmaligen Import `bootstrap` bedeutet `Exited (0)` Erfolg. Bei einem anderen Code lesen Sie `docker compose logs bootstrap` und wiederholen den Start nach der Korrektur. |
+| Grafana zeigt keine Daten | Wählen Sie den 10. bis 16. Juni 2024 in UTC. Mit `python scripts/check_dashboard.py` prüfen Sie alle sieben Anzeigen. |
 
-| Ort | Lufttemperatur um 12 Uhr UTC | Wind um 12 Uhr UTC | Mittlere Sonneneinstrahlung von 12 bis 13 Uhr UTC |
-| --- | ---: | ---: | ---: |
-| Hamburg | 16,3 °C | 23,2 km/h | 583 W/m² |
-| Berlin | 19,6 °C | 21,1 km/h | 599 W/m² |
-| München | 17,3 °C | 15,8 km/h | 321 W/m² |
+</details>
 
-In dieser Stunde fielen eine hohe Solarstromerzeugung und ein negativer Preis zusammen. Wie häufig das vorkommt, lässt sich durch den Vergleich vieler Stunden mit ähnlichem Verbrauch, ähnlicher Tageszeit und Jahreszeit untersuchen. Die Auktion fand bereits am Vortag statt. Aus dem Zusammenhang mit dem späteren Wetter allein lässt sich daher keine Ursache ableiten.
+## Was automatisch abläuft
 
-## Die Zahlen selbst nachvollziehen
+**Beim ersten Start** startet Docker Compose die Datenbank PostgreSQL. Der einmalige Auftrag `bootstrap` lädt und prüft die Beispielwoche. Nach erfolgreichem Abschluss können Grafana und Airflow starten. Grafana liest die Ergebnisse über ein Konto mit reinem Lesezugriff auf die Berichtstabellen.
 
-Ein Browser genügt. Die Dateien verwenden das Textformat **JSON**. Darin stehen unter einem Namen einzelne Werte oder Listen in eckigen Klammern. Dezimalzahlen verwenden in diesen Dateien einen Punkt.
-
-1. Öffnen Sie die [Datei zur Solarstromerzeugung](docs/phase-1/samples/smard-4068.json) und suchen Sie nach `1718452800000`. Diese Zahl gibt den Stundenbeginn in Millisekunden seit dem 1. Januar 1970 um 0 Uhr UTC an. Jedes Zahlenpaar unter `series` enthält die Anfangszeit und die erzeugte Energie der folgenden 15 Minuten.
-2. Addieren Sie die vier Werte in der Tabelle. Jeder Wert beschreibt einen eigenen Teil der Stunde.
-3. Suchen Sie in der [Preisdatei](docs/phase-1/samples/smard-4169.json) nach demselben Zeitstempel. Der Wert daneben gilt bereits für die ganze Stunde.
-4. Öffnen Sie die [Wetterdatei](docs/phase-1/samples/open-meteo.json). Die drei Gruppen stehen der Reihe nach für Hamburg, Berlin und München. Jede Liste unter `hourly` entspricht einer Tabellenspalte. Einträge an derselben Position gehören zum selben Zeitpunkt.
-
-| Zeit in UTC | Solarstrom in Deutschland |
-| --- | ---: |
-| 12:00–12:15 | 8.003,00 MWh |
-| 12:15–12:30 | 7.933,50 MWh |
-| 12:30–12:45 | 7.867,00 MWh |
-| 12:45–13:00 | 7.717,75 MWh |
-| **Ganze Stunde** | **31.521,25 MWh** |
-
-**Warum brauchen wir zwei Zeitangaben für das Wetter?** Temperatur und Wind sind Momentwerte. Dafür verwenden wir den Stundenbeginn. Die Sonneneinstrahlung ist ein Mittelwert über die vorangegangene Stunde. Der Eintrag um 13 Uhr beschreibt also den Zeitraum von 12 bis 13 Uhr. Wer für Hamburg den Wert um 12 Uhr abliest, erhält 708 W/m² statt der passenden 583 W/m².
-
-## Der Weg der Daten durch WattFlow
-
-Eine Datenpipeline ist eine wiederholbare Abfolge von Arbeitsschritten. Stellen Sie sich vor, Sie heben Belege auf, tragen die Beträge in eine Tabelle ein, prüfen die Summen und zeichnen ein Diagramm. In diesem Fall sind die Belege Messwerte und Schätzungen aus zwei öffentlichen Datenquellen.
+**Jeden Tag um 06:00 UTC** startet Airflow die folgenden vier Aufgaben. Die Zeitplanung lässt sieben Tage für die Bereitstellung der Wetterdaten. Am 8. Januar verarbeitet das Programm zum Beispiel den 1. Januar. Manuell können Sie bis zu sieben ältere Tage auf einmal laden.
 
 ```mermaid
 flowchart TD
-    A["Airflow · täglicher Lauf oder Nachladen"] --> P
-    B["Compose · Beispielwoche"] --> P
-    S["SMARD: Strom und Preise"] --> P["Python: Daten abrufen"]
-    W["Open-Meteo: Wetter"] --> P
-    P --> R[("PostgreSQL: Originaldaten")]
-    R --> Q{"Rohdatenprüfung bestanden?"}
-    Q -->|Ja| D["dbt: Zeiten und Einheiten vereinheitlichen"]
-    Q -->|Nein| F["Lauf als fehlgeschlagen melden"]
-    D --> H[("Stundentabellen")]
-    H --> T["dbt: Modelle prüfen"]
-    T -->|Fehler| F
-    H --> G["Grafana: Stundenwerte lesen"]
+    A["Zeitraum wählen<br/>resolve_window"] --> B["Beide Quellen speichern<br/>ingest"]
+    B --> C{"Sind die Quelldaten gültig?<br/>check_raw"}
+    C -->|Ja| D["Tabellenbau und Tests<br/>build"]
+    C -->|Nein| F["Abbrechen und Fehler melden"]
+    D -->|Prüfung bestanden| E["Lauf erfolgreich"]
+    D -->|Fehler| F
+    style E fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    style F fill:#ffe4e6,stroke:#be123c,color:#881337
 ```
+
+Bei einem fehlgeschlagenen Abruf kann Airflow den Import zweimal wiederholen. Fehlt eine Viertelstunde, stoppt die Quellenprüfung den Lauf vor dem Neuaufbau der Tabellen. Eine spätere Modellprüfung kann fehlschlagen, nachdem einzelne Tabellen bereits aktualisiert wurden. Prüfen Sie deshalb das Ergebnis des Laufs, bevor Sie einen neuen Bericht verwenden.
+
+<details>
+<summary>Airflow öffnen und eine weitere Woche laden</summary>
+
+Öffnen Sie [Airflow](http://127.0.0.1:8080). Der erste Befehl zeigt die lokalen Anmeldedaten an. Behandeln Sie die Ausgabe vertraulich. Der zweite Befehl lädt den 24. bis 30. Oktober 2024. Das Enddatum ist der erste Tag außerhalb des Zeitraums.
+
+```sh
+docker compose exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated
+docker compose exec airflow airflow dags trigger wattflow_daily --conf '{"start":"2024-10-24","end":"2024-10-31"}'
+```
+
+Öffnen Sie `wattflow_daily`, warten Sie auf den Erfolg aller vier Aufgaben und wählen Sie danach den Zeitraum in Grafana aus. Am 27. Oktober stellte Deutschland die Uhren auf Winterzeit um.
+
+</details>
+
+## Technische Anleitung
+
+Für die Nutzung von WattFlow genügt die Docker-Anleitung oben. Öffnen Sie einen Abschnitt, um einen Baustein genauer anzusehen, einzeln zu starten oder eine Berechnung zu prüfen.
+
+<details>
+<summary>Welches Werkzeug übernimmt welche Aufgabe?</summary>
 
 | Baustein | Aufgabe im Gesamtkonzept |
 | --- | --- |
@@ -119,15 +221,37 @@ flowchart TD
 | GitHub Actions | Führt bei Änderungen automatische Prüfungen aus, damit Fehler vor der Veröffentlichung auffallen. |
 | Grafana | Zeigt Wetter, Erzeugung, Verbrauch und Preise auf einer gemeinsamen Zeitachse. |
 
-## Entscheidungen, die das Ergebnis beeinflussen
+Die [Compose-Datei](docker-compose.yml) startet vier Dienste. Das [Dashboard](grafana/dashboards/wattflow.json) gehört zum Projekt. [GitHub Actions](.github/workflows/ci.yml) prüft Pull Requests und testet bei Pushes das Zusammenspiel der Dienste.
 
-- **Geografische Zuordnung.** Erzeugung und Netzlast beziehen sich auf Deutschland, der Preis auf Deutschland und Luxemburg. Das Wetter stammt von drei Modellgitterpunkten. Für den landesweiten Vergleich mitteln wir zuerst je Wettergröße die drei Ortswerte. Würden wir die nationale Erzeugung für jede Stadt einzeln mitzählen, wäre die Summe dreimal so hoch.
+</details>
+
+<details>
+<summary>Entscheidungen, die das Ergebnis beeinflussen</summary>
+
 - **Energiequellen.** Wir untersuchen Solarstrom sowie Windstrom an Land und auf See. Wasserkraft und Biomasse sind in dieser Summe nicht enthalten. Wind in zehn Metern Höhe an Land ist nur ein grober Anhaltspunkt für den Wind auf Nabenhöhe oder auf See.
 - **Gemeinsame Uhrzeit.** In Deutschland kann ein Tag 23, 24 oder 25 Stunden haben. In UTC bleiben die beiden gleich benannten Stunden im Herbst unterscheidbar. Für die Anzeige rechnen wir in Berliner Ortszeit um.
 - **Null und fehlende Werte.** Nachts sind null Megawattstunden Solarstrom plausibel. Auch negative Preise sind möglich. Fehlt eine Viertelstunde, ist die Energiesumme der Stunde unvollständig.
 - **Passende Rechenart.** Energiemengen werden addiert. Für den zeitlichen Durchschnittspreis einer Stunde bilden wir den Mittelwert von vier gleich langen Preisintervallen. Seit dem 1. Oktober 2025 wird am Day-Ahead-Markt in Viertelstunden gehandelt.
 
-## Echte Daten in PostgreSQL laden
+</details>
+
+<details>
+<summary>Das Beispiel überprüfen</summary>
+
+Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.
+
+```sh
+python -B -m unittest discover -s tests -p "test_phase1_samples.py" -v
+```
+
+Erwarten Sie drei Prüfungen und die Meldung `OK`. Geprüft werden Zeitstempel und Stromwerte, die Solarstromsumme und der negative Preis sowie die Wetterwerte aus dem Beispiel. Eine Fehlermeldung zeigt, welcher Teil des Beispiels von den gespeicherten Dateien abweicht. Die Prüfungen beziehen sich auf die Beispieldaten.
+
+[Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
+
+</details>
+
+<details>
+<summary>Echte Daten in PostgreSQL laden</summary>
 
 Sie benötigen Python ab 3.11 und eine PostgreSQL-Datenbank (getestet mit PostgreSQL 17). Die Datenbankrolle muss das Schema `raw` und Tabellen anlegen dürfen. Öffnen Sie den Projektordner im Terminal und richten Sie eine virtuelle Umgebung ein.
 
@@ -151,12 +275,15 @@ In einer leeren Datenbank schreibt das Beispiel 408 Zeilen in `raw.smard` und 75
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-ruff check wattflow tests
+ruff check wattflow dags scripts tests
 ```
 
 Setzen Sie für den PostgreSQL-Test `TEST_DATABASE_URL` auf eine separate Testdatenbank ohne Schema `raw`. Der Test macht seine Änderungen rückgängig und wird bei fehlender Variable übersprungen. Geprüft werden Wiederholungen, Korrekturen und das Zurückrollen nach einem absichtlich ausgelösten Schreibfehler. [Import](wattflow/ingest.py) · [Datenquellen](wattflow/sources.py) · [HTTP-Wiederholungen](wattflow/http.py) · [Tests](tests/test_ingest.py)
 
-## Stundentabellen mit dbt erstellen
+</details>
+
+<details>
+<summary>Stundentabellen mit dbt erstellen</summary>
 
 Installieren Sie nach dem Import die separat festgelegten dbt-Versionen in Ihrer aktiven Umgebung. Verwenden Sie für beide Schritte dieselbe PostgreSQL-Datenbank. dbt liest die einzelnen Verbindungsdaten über das [Profil](dbt/profiles.yml) aus der Umgebung.
 
@@ -210,7 +337,10 @@ dbt build --project-dir dbt --profiles-dir dbt
 python -m pytest tests/test_models.py -q
 ```
 
-## Datenqualität prüfen
+</details>
+
+<details>
+<summary>Datenqualität prüfen</summary>
 
 Verwenden Sie `dbt build` für einen geprüften Lauf. Ein fehlgeschlagener Test liefert einen Fehlercode. Verwenden Sie die Ergebnisse erst nach erfolgreichem Abschluss des gesamten Befehls. dbt kann einzelne Tabellen bereits speichern, bevor eine spätere Prüfung fehlschlägt. Korrigieren oder laden Sie die betroffenen Daten erneut und wiederholen Sie den Lauf.
 
@@ -225,13 +355,16 @@ python -m pytest -q tests/test_quality.py
 dbt build --project-dir dbt --profiles-dir dbt --vars "{quality_start: '2024-06-15', quality_end: '2024-06-16'}"
 ```
 
-**Einen Fehler ohne Datenänderung ausprobieren.** Erweitern Sie in einer Datenbank mit ausschließlich dem Juni-Beispiel das erwartete Ende auf den 17. Juni. Die folgende reine Leseprüfung sollte 24 fehlende Stunden am 16. Juni melden und mit Code 1 enden. Falls dieser Tag bereits geladen wurde, wählen Sie ein anderes fehlendes Datum.
+**Einen Fehler ohne Datenänderung ausprobieren.** Wenn Sie nur den 15. Juni importiert haben, verlangt der folgende Test zusätzlich den 16. Juni. Er sollte 24 fehlende Stunden melden und mit Code 1 enden. Das Docker-Beispiel enthält den 16. Juni bereits. Setzen Sie dort das Ende auf `2024-06-18`, um den fehlenden 17. Juni zu erkennen.
 
 ```sh
 dbt test --project-dir dbt --profiles-dir dbt --select assert_delivery_coverage --vars "{quality_start: '2024-06-15', quality_end: '2024-06-17'}"
 ```
 
-## Tägliche Importe planen und eine Woche erneut laden
+</details>
+
+<details>
+<summary>Tägliche Importe planen und eine Woche erneut laden</summary>
 
 Der [Airflow-DAG](dags/wattflow_daily.py) startet **täglich um 06:00 UTC**. Am 8. Januar lädt er den 1. Januar. So bleiben ERA5 sieben Kalendertage für die Veröffentlichung. Der ursprüngliche Ausführungszeitpunkt bestimmt den Zeitraum auch bei Wiederholungen nach Mitternacht. Airflow führt die Läufe nacheinander aus, da sie dieselben Auswertungstabellen verwenden. Verpasste Läufe werden mit expliziten Daten nachgeholt.
 
@@ -271,19 +404,10 @@ Dieser Lauf umfasst den 24. bis einschließlich 30. Oktober und damit die Herbst
 
 Führen Sie `python -m pytest -q tests/test_orchestration.py` in der Entwicklungsumgebung aus. Der Test des Aufgabengraphen benötigt zusätzlich das Airflow SDK. Installieren Sie dafür pytest in der Airflow-Umgebung mit denselben Versionsvorgaben und starten Sie `.airflow-venv/bin/python -m pytest -q tests/test_orchestration.py`. [Worker-Befehle](wattflow/orchestration.py) · [Tests](tests/test_orchestration.py)
 
-## Das Beispiel überprüfen
+</details>
 
-Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.
-
-```sh
-python -B -m unittest discover -s tests -v
-```
-
-Erwarten Sie drei Prüfungen und die Meldung `OK`. Geprüft werden Zeitstempel und Stromwerte, die Solarstromsumme und der negative Preis sowie die Wetterwerte aus dem Beispiel. Eine Fehlermeldung zeigt, welcher Teil des Beispiels von den gespeicherten Dateien abweicht. Die Prüfungen beziehen sich auf die Beispieldaten.
-
-[Quellen, Feldbeschreibungen und direkte Abfragen](docs/phase-1/README.de.md) · [Beispieldateien](docs/phase-1/samples/) · [Testcode](tests/test_phase1_samples.py)
-
-## Versionierung und Veröffentlichungen
+<details>
+<summary>Versionierung und Veröffentlichungen</summary>
 
 Unter [GitHub Releases](https://github.com/alilotfi23/WattFlow/releases) stehen die Versions-Tags und automatisch erzeugten Hinweise. Der [Release-Job](.github/workflows/ci.yml) läuft auf `main`, sobald beide CI-Jobs erfolgreich sind. [semantic-release](.releaserc.json) wertet die Commits seit dem letzten Tag aus. Beim Zusammenfassen von Commits zählt der endgültige Commit-Titel.
 
@@ -294,6 +418,8 @@ Unter [GitHub Releases](https://github.com/alilotfi23/WattFlow/releases) stehen 
 | `feat(api)!: rename the delivery key` | Major → v2.0.0 |
 
 Auch ein Absatz mit `BREAKING CHANGE:` am Ende der Commit-Nachricht kennzeichnet eine inkompatible Änderung. Die größte zutreffende Änderung bestimmt den Versionssprung. Reine Dokumentationsänderungen wie `docs: explain units` lassen die Version unverändert. Tag und GitHub Release dokumentieren die Version der gesamten Anwendung.
+
+</details>
 
 ## Mögliche Erweiterungen
 
