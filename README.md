@@ -79,6 +79,35 @@ flowchart TD
 - **Distinguish zero from missing data.** Zero solar generation at night and negative market prices can be valid. A missing quarter-hour leaves the hourly energy total incomplete.
 - **Match units to the calculation.** Add energy quantities. For four equal-length price intervals, take their arithmetic mean to describe the average hourly rate. The day-ahead market moved to 15-minute trading on 1 October 2025.
 
+## Load real data into PostgreSQL
+
+Use Python 3.11+ and a PostgreSQL database (tested with PostgreSQL 17). The database role needs permission to create the `raw` schema and tables. Open the repository folder in a terminal and create a virtual environment.
+
+```sh
+python -m venv .venv
+```
+
+Activate it with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. Set the environment variable `DATABASE_URL` using your secret manager. Its format is `postgresql://USER:PASSWORD@HOST:PORT/DATABASE`. The process reads environment variables directly. Keep credentials out of Git.
+
+```sh
+python -m pip install -r requirements.txt
+python -m wattflow.ingest --start 2024-06-15 --end 2024-06-16
+```
+
+Dates are UTC. The start is included and the end is excluded. Select 1–366 days per run. Use historical dates with at least seven days of delay for ERA5. The loader fetches both sources into memory before writing. It [creates the tables](sql/raw.sql) automatically and commits both together. An incomplete response or failed write stops the run with a nonzero exit code. Temporary HTTP failures get up to three retries. If the server requests a wait above two minutes, rerun later.
+
+On an empty database the example writes 408 rows to `raw.smard` and 75 to `raw.weather`. Each city has 24 hourly observations plus the following midnight for sunlight. Adjacent runs share that boundary record. Repeat the command with unchanged source values and metadata to see `smard_changed=0 weather_changed=0`. Corrected records update the same keys. Changes in weather API processing time alone are ignored.
+
+### Test the loader
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+ruff check wattflow tests
+```
+
+For the PostgreSQL test, set `TEST_DATABASE_URL` to a separate disposable database without a `raw` schema. The test rolls back its changes and skips when the variable is absent. It verifies repeat loads, corrections and rollback after a deliberately failed write. [Loader](wattflow/ingest.py) · [API readers](wattflow/sources.py) · [HTTP retries](wattflow/http.py) · [Tests](tests/test_ingest.py)
+
 ## Run the example checks
 
 Install Python 3.11 or newer and open a terminal in the folder containing this README. The checks read the bundled samples offline using only the Python standard library.

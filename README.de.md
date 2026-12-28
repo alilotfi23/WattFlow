@@ -79,6 +79,35 @@ flowchart TD
 - **Null und fehlende Werte.** Nachts sind null Megawattstunden Solarstrom plausibel. Auch negative Preise sind möglich. Fehlt eine Viertelstunde, ist die Energiesumme der Stunde unvollständig.
 - **Passende Rechenart.** Energiemengen werden addiert. Für den zeitlichen Durchschnittspreis einer Stunde bilden wir den Mittelwert von vier gleich langen Preisintervallen. Seit dem 1. Oktober 2025 wird am Day-Ahead-Markt in Viertelstunden gehandelt.
 
+## Echte Daten in PostgreSQL laden
+
+Sie benötigen Python ab 3.11 und eine PostgreSQL-Datenbank (getestet mit PostgreSQL 17). Die Datenbankrolle muss das Schema `raw` und Tabellen anlegen dürfen. Öffnen Sie den Projektordner im Terminal und richten Sie eine virtuelle Umgebung ein.
+
+```sh
+python -m venv .venv
+```
+
+Aktivieren Sie die Umgebung in PowerShell mit `.venv\Scripts\Activate.ps1` oder in Bash mit `source .venv/bin/activate`. Setzen Sie die Umgebungsvariable `DATABASE_URL` über Ihre Geheimnisverwaltung im Format `postgresql://USER:PASSWORD@HOST:PORT/DATABASE`. Das Programm liest die Umgebungsvariablen direkt. Zugangsdaten gehören nicht ins Git-Repository.
+
+```sh
+python -m pip install -r requirements.txt
+python -m wattflow.ingest --start 2024-06-15 --end 2024-06-16
+```
+
+Die Angaben gelten in UTC. Der Anfang zählt mit, das Ende ist ausgeschlossen. Wählen Sie 1 bis 366 Tage pro Lauf und für ERA5 mindestens sieben Tage Abstand zum heutigen Tag. Das Programm lädt beide Quellen zunächst in den Arbeitsspeicher. Es [erstellt die Tabellen](sql/raw.sql) automatisch und speichert beide Datenquellen in einer gemeinsamen Transaktion. Bei einer unvollständigen Antwort oder einem Schreibfehler endet der Lauf mit einem Fehlercode. Bei vorübergehenden HTTP-Fehlern erfolgen bis zu drei Wiederholungen. Verlangt der Server über zwei Minuten Wartezeit, starten Sie den Lauf später erneut.
+
+In einer leeren Datenbank schreibt das Beispiel 408 Zeilen in `raw.smard` und 75 in `raw.weather`. Pro Stadt sind das 24 Stundenwerte sowie der folgende Mitternachtswert für die Einstrahlung. Benachbarte Läufe teilen diesen Grenzwert. Wiederholen Sie den Befehl bei unveränderten Daten und Metadaten. Die Ausgabe enthält dann `smard_changed=0 weather_changed=0`. Korrekturen aktualisieren vorhandene Schlüssel. Änderungen allein an der Verarbeitungsdauer der Wetter-API werden ignoriert.
+
+### Datenimport testen
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+ruff check wattflow tests
+```
+
+Setzen Sie für den PostgreSQL-Test `TEST_DATABASE_URL` auf eine separate Testdatenbank ohne Schema `raw`. Der Test macht seine Änderungen rückgängig und wird bei fehlender Variable übersprungen. Geprüft werden Wiederholungen, Korrekturen und das Zurückrollen nach einem absichtlich ausgelösten Schreibfehler. [Import](wattflow/ingest.py) · [Datenquellen](wattflow/sources.py) · [HTTP-Wiederholungen](wattflow/http.py) · [Tests](tests/test_ingest.py)
+
 ## Das Beispiel überprüfen
 
 Installieren Sie Python ab Version 3.11 und öffnen Sie ein Terminal im Ordner dieser README-Datei. Die Prüfungen lesen die mitgelieferten Beispieldaten ohne Internetzugang und benötigen nur die Python-Standardbibliothek.
